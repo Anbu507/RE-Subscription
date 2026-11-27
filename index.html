@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>RE GYM – Smart Membership System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { background-color: #09090b; color: #ffffff; font-family: system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #121215; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // Permanent Google Apps Script Web App URL
+    const GOOGLE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycbyzU7qUKSin9ADsP3uaOaC5ZE1MzT4hugMEUmtQH_TdgjO4pr9YgF9gyzgqHfJGkROtLg/exec";
+
+    const PLAN_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 };
+    const PLAN_LABELS = { "1M": "1 Month", "3M": "3 Months", "6M": "6 Months", "1Y": "1 Year" };
+    const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function parseISO(iso) {
+      if (!iso) return null;
+      const parts = String(iso).split("-");
+      if (parts.length !== 3) return null;
+      return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
+
+    function formatDisplayDate(iso) {
+      const d = parseISO(iso);
+      if (!d || isNaN(d.getTime())) return iso || "-";
+      return `${String(d.getDate()).padStart(2, "0")}-${MONTHS_SHORT[d.getMonth()]}-${d.getFullYear()}`;
+    }
+
+    function addCalendarMonths(startISO, plan) {
+      const d = parseISO(startISO);
+      if (!d || isNaN(d.getTime())) return startISO;
+      const monthsToAdd = PLAN_MONTHS[plan] || 1;
+      const targetYear = d.getFullYear();
+      const targetMonth = d.getMonth() + monthsToAdd;
+      const originalDay = d.getDate();
+      const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+      const finalDay = Math.min(originalDay, lastDayOfTargetMonth);
+      const res = new Date(targetYear, targetMonth, finalDay);
+      return `${res.getFullYear()}-${String(res.getMonth() + 1).padStart(2, "0")}-${String(res.getDate()).padStart(2, "0")}`;
+    }
+
+    function addOneDay(iso) {
+      const d = parseISO(iso);
+      if (!d) return getTodayISO();
+      d.setDate(d.getDate() + 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function getMemberStatus(validDateISO, expiringSoonDays = 7) {
+      const today = parseISO(getTodayISO());
+      const valid = parseISO(validDateISO);
+      if (!today || !valid) return { status: "EXPIRED", diffDays: 0 };
+      const diffDays = Math.round((valid.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { status: "EXPIRED", diffDays };
+      if (diffDays <= expiringSoonDays) return { status: "EXPIRING_SOON", diffDays };
+      return { status: "ACTIVE", diffDays };
+    }
+
+    function parseFlexibleDate(val) {
+      if (!val) return getTodayISO();
+      if (typeof val === "number") {
+        const utcDays = Math.floor(val - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+      }
+      const str = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+      const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+      if (dmy) {
+        const yr = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+        return `${yr}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+      }
+      const dMonY = str.match(/^(\d{1,2})[-/\s]([A-Za-z]{3,})[-/\s](\d{2,4})$/);
+      if (dMonY) {
+        const idx = MONTHS_SHORT.findIndex(m => m.toLowerCase() === dMonY[2].slice(0, 3).toLowerCase());
+        if (idx >= 0) {
+          const yr = dMonY[3].length === 2 ? `20${dMonY[3]}` : dMonY[3];
+          return `${yr}-${String(idx + 1).padStart(2, "0")}-${dMonY[1].padStart(2, "0")}`;
+        }
+      }
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+      }
+      return getTodayISO();
+    }
+
+    function App() {
+      const [activeTab, setActiveTab] = useState("dashboard");
+      const [members, setMembers] = useState(() => {
+        try { return JSON.parse(localStorage.getItem("regym_members") || "[]"); } catch { return []; }
+      });
+      const [renewals, setRenewals] = useState(() => {
+        try { return JSON.parse(localStorage.getItem("regym_renewals") || "[]"); } catch { return []; }
+      });
+      const [syncState, setSyncState] = useState("syncing"); // syncing | live | error
+      const [toast, setToast] = useState(null);
+
+      // Gate Search State
+      const [gateQuery, setGateQuery] = useState("");
+      const [selectedMemberProfile, setSelectedMemberProfile] = useState(null);
+
+      // Add Member State
+      const [newForm, setNewForm] = useState({
+        memberId: "", name: "", mobile: "", plan: "1M", renewalDate: getTodayISO()
+      });
+
+      // Renewal State
+      const [renewSearchId, setRenewSearchId] = useState("");
+      const [renewTarget, setRenewTarget] = useState(null);
+      const [renewPlan, setRenewPlan] = useState("3M");
+      const [renewStartDate, setRenewStartDate] = useState(getTodayISO());
+
+      // Directory Filters
+      const [dirSearch, setDirSearch] = useState("");
+      const [dirFilter, setDirFilter] = useState("ALL");
+      const [editMember, setEditMember] = useState(null);
+
+      // Excel Import State
+      const [importMode, setImportMode] = useState("update");
+      const [importReport, setImportReport] = useState(null);
+      const fileInputRef = useRef(null);
+
+      const showToast = (msg, type = "success") => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3500);
+      };
+
+      // Fetch live data from Google Sheet
+      const pullFromGoogleSheet = async (silent = false) => {
+        setSyncState("syncing");
+        try {
+          const res = await fetch(GOOGLE_SHEET_API_URL);
+          const data = await res.json();
+          if (data.status === "success" && Array.isArray(data.members)) {
+            const parsedMembers = data.members.slice(1)
+              .filter(r => r[0] && String(r[0]).trim() !== "")
+              .map(r => {
+                const plan = ["1M", "3M", "6M", "1Y"].includes(String(r[2]).trim().toUpperCase())
+                  ? String(r[2]).trim().toUpperCase() : "1M";
+                const rDate = parseFlexibleDate(r[3]);
+                const vDate = r[4] ? parseFlexibleDate(r[4]) : addCalendarMonths(rDate, plan);
+                return {
+                  memberId: String(r[0]).trim(),
+                  name: String(r[1] || "").trim(),
+                  plan,
+                  renewalDate: rDate,
+                  validDate: vDate,
+                  mobile: String(r[5] || "").trim(),
+                  createdAt: rDate
+                };
+              });
+
+            const parsedRenewals = Array.isArray(data.renewals)
+              ? data.renewals.slice(1).filter(r => r[1]).map((r, i) => ({
+                  id: r[0] || `REN-${i}`,
+                  memberId: String(r[1]).trim(),
+                  memberName: String(r[2] || "").trim(),
+                  plan: String(r[3] || "1M").trim(),
+                  startDate: parseFlexibleDate(r[4]),
+                  expiryDate: parseFlexibleDate(r[5]),
+                  timestamp: String(r[6] || "")
+                }))
+              : [];
+
+            setMembers(parsedMembers);
+            setRenewals(parsedRenewals);
+            localStorage.setItem("regym_members", JSON.stringify(parsedMembers));
+            localStorage.setItem("regym_renewals", JSON.stringify(parsedRenewals));
+            setSyncState("live");
+            if (!silent) showToast(`Synced ${parsedMembers.length} members`);
+          } else {
+            setSyncState("error");
+          }
+        } catch (err) {
+          setSyncState("error");
+          if (!silent) showToast("Offline mode: using cached data", "error");
+        }
+      };
+
+      // Push updates silently to Google Sheet
+      const pushToGoogleSheet = async (updatedMembers, updatedRenewals) => {
+        localStorage.setItem("regym_members", JSON.stringify(updatedMembers));
+        localStorage.setItem("regym_renewals", JSON.stringify(updatedRenewals));
+        setSyncState("syncing");
+        try {
+          await fetch(GOOGLE_SHEET_API_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+              action: "sync_all",
+              members: updatedMembers,
+              renewals: updatedRenewals
+            })
+          });
+          setSyncState("live");
+        } catch (err) {
+          setSyncState("error");
+        }
+      };
+
+      useEffect(() => {
+        pullFromGoogleSheet(true);
+      }, []);
+
+      // Computed Stats
+      const enrichedMembers = useMemo(() => {
+        return members.map(m => ({
+          ...m,
+          ...getMemberStatus(m.validDate, 7)
+        }));
+      }, [members]);
+
+      const stats = useMemo(() => {
+        const today = getTodayISO();
+        return {
+          total: enrichedMembers.length,
+          active: enrichedMembers.filter(m => m.status === "ACTIVE").length,
+          expiringSoon: enrichedMembers.filter(m => m.status === "EXPIRING_SOON").length,
+          expired: enrichedMembers.filter(m => m.status === "EXPIRED").length,
+          todayNew: enrichedMembers.filter(m => m.createdAt === today).length,
+          todayRenewals: renewals.filter(r => r.timestamp && r.timestamp.startsWith(today)).length
+        };
+      }, [enrichedMembers, renewals]);
+
+      // Gate Search Result
+      const gateResults = useMemo(() => {
+        const q = gateQuery.trim().toLowerCase();
+        if (!q) return [];
+        const exactId = enrichedMembers.filter(m => m.memberId.toLowerCase() === q);
+        if (exactId.length > 0) return exactId;
+        return enrichedMembers.filter(m =>
+          m.memberId.toLowerCase().includes(q) ||
+          m.name.toLowerCase().includes(q) ||
+          m.mobile.includes(q)
+        ).slice(0, 6);
+      }, [gateQuery, enrichedMembers]);
+
+      // Add New Member
+      const handleAddMember = async (e) => {
+        e.preventDefault();
+        const idClean = newForm.memberId.trim();
+        if (!idClean || !newForm.name.trim()) {
+          showToast("Member ID and Name are required", "error");
+          return;
+        }
+        if (members.some(m => m.memberId.toLowerCase() === idClean.toLowerCase())) {
+          showToast(`Member ID ${idClean} already exists!`, "error");
+          return;
+        }
+        const validDate = addCalendarMonths(newForm.renewalDate, newForm.plan);
+        const created = {
+          memberId: idClean,
+          name: newForm.name.trim(),
+          mobile: newForm.mobile.trim(),
+          plan: newForm.plan,
+          renewalDate: newForm.renewalDate,
+          validDate,
+          createdAt: getTodayISO()
+        };
+        const initialRenewal = {
+          id: `REN-${Date.now()}`,
+          memberId: idClean,
+          memberName: created.name,
+          plan: created.plan,
+          startDate: created.renewalDate,
+          expiryDate: validDate,
+          timestamp: new Date().toISOString()
+        };
+        const nextMembers = [created, ...members];
+        const nextRenewals = [initialRenewal, ...renewals];
+        setMembers(nextMembers);
+        setRenewals(nextRenewals);
+        await pushToGoogleSheet(nextMembers, nextRenewals);
+        setNewForm({ memberId: "", name: "", mobile: "", plan: "1M", renewalDate: getTodayISO() });
+        showToast(`Member ${created.name} (#${idClean}) saved!`);
+      };
+
+      // Lookup Member for Renewal
+      const handleRenewLookup = (idVal) => {
+        setRenewSearchId(idVal);
+        const found = enrichedMembers.find(m => m.memberId.toLowerCase() === idVal.trim().toLowerCase());
+        setRenewTarget(found || null);
+        if (found) {
+          const suggestedStart = found.status === "EXPIRED" ? getTodayISO() : addOneDay(found.validDate);
+          setRenewStartDate(suggestedStart);
+        }
+      };
+
+      const handleConfirmRenewal = async (e) => {
+        e.preventDefault();
+        if (!renewTarget) return;
+        const newExpiry = addCalendarMonths(renewStartDate, renewPlan);
+        const nextMembers = members.map(m =>
+          m.memberId === renewTarget.memberId
+            ? { ...m, plan: renewPlan, renewalDate: renewStartDate, validDate: newExpiry }
+            : m
+        );
+        const renewalRecord = {
+          id: `REN-${Date.now()}`,
+          memberId: renewTarget.memberId,
+          memberName: renewTarget.name,
+          plan: renewPlan,
+          startDate: renewStartDate,
+          expiryDate: newExpiry,
+          timestamp: new Date().toISOString()
+        };
+        const nextRenewals = [renewalRecord, ...renewals];
+        setMembers(nextMembers);
+        setRenewals(nextRenewals);
+        await pushToGoogleSheet(nextMembers, nextRenewals);
+        showToast(`Renewed ${renewTarget.name} until ${formatDisplayDate(newExpiry)}`);
+        setRenewSearchId("");
+        setRenewTarget(null);
+      };
+
+      // Delete Member
+      const handleDeleteMember = async (memberId) => {
+        if (!window.confirm(`Delete Member ID #${memberId}?`)) return;
+        const nextMembers = members.filter(m => m.memberId !== memberId);
+        setMembers(nextMembers);
+        await pushToGoogleSheet(nextMembers, renewals);
+        showToast(`Deleted Member #${memberId}`);
+      };
+
+      // Save Edit
+      const handleSaveEdit = async (e) => {
+        e.preventDefault();
+        if (!editMember) return;
+        const recalculatedValid = addCalendarMonths(editMember.renewalDate, editMember.plan);
+        const nextMembers = members.map(m =>
+          m.memberId === editMember.memberId
+            ? { ...editMember, validDate: recalculatedValid }
+            : m
+        );
+        setMembers(nextMembers);
+        await pushToGoogleSheet(nextMembers, renewals);
+        setEditMember(null);
+        showToast("Member details updated!");
+      };
+
+      // Excel Import
+      const handleExcelUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (evt) => {
+          try {
+            const wb = XLSX.read(evt.target.result, { type: "binary" });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+            let added = 0, updated = 0, skipped = 0, errors = [];
+            const map = new Map(members.map(m => [m.memberId.toLowerCase(), { ...m }]));
+
+            rows.forEach((row, idx) => {
+              const keys = Object.keys(row);
+              const findCol = (terms) => {
+                const k = keys.find(key => terms.some(t => key.toLowerCase().replace(/[^a-z0-9]/g, "").includes(t)));
+                return k ? row[k] : "";
+              };
+              const rawId = String(findCol(["memberid", "id"])).trim();
+              const rawName = String(findCol(["membername", "name"])).trim();
+              const rawPlan = String(findCol(["membershipplan", "plan"])).trim().toUpperCase();
+              const rawRenewal = findCol(["renewaldate", "startdate", "renewal"]);
+              const rawMobile = String(findCol(["mobilenumber", "mobile", "phone"])).trim();
+
+              if (!rawId || !rawName) {
+                errors.push(`Row ${idx + 2}: Missing Member ID or Name`);
+                return;
+              }
+              const plan = ["1M", "3M", "6M", "1Y"].includes(rawPlan) ? rawPlan : "1M";
+              const rDate = parseFlexibleDate(rawRenewal);
+              const vDate = addCalendarMonths(rDate, plan);
+              const exists = map.has(rawId.toLowerCase());
+
+              if (exists && importMode === "skip") {
+                skipped++;
+              } else {
+                map.set(rawId.toLowerCase(), {
+                  memberId: rawId,
+                  name: rawName,
+                  plan,
+                  renewalDate: rDate,
+                  validDate: vDate,
+                  mobile: rawMobile,
+                  createdAt: exists ? map.get(rawId.toLowerCase()).createdAt : getTodayISO()
+                });
+                exists ? updated++ : added++;
+              }
+            });
+
+            const mergedList = Array.from(map.values());
+            setMembers(mergedList);
+            await pushToGoogleSheet(mergedList, renewals);
+            setImportReport({ total: rows.length, added, updated, skipped, errors });
+            showToast(`Imported: ${added} added, ${updated} updated`);
+          } catch (err) {
+            showToast("Failed to read Excel file", "error");
+          }
+        };
+        reader.readAsBinaryString(file);
+        e.target.value = "";
+      };
+
+      // Excel Export
+      const handleExportExcel = (listToExport = enrichedMembers, filename = "RE_GYM_Members.xlsx") => {
+        const exportRows = listToExport.map(m => ({
+          "Member ID": m.memberId,
+          "Member Name": m.name,
+          "Membership Plan": m.plan,
+          "Renewal Date": formatDisplayDate(m.renewalDate),
+          "Membership Valid Date": formatDisplayDate(m.validDate),
+          "Mobile Number": m.mobile,
+          "Status": m.status === "EXPIRING_SOON" ? "EXPIRING SOON" : m.status
+        }));
+        const ws = XLSX.utils.json_to_sheet(exportRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Members");
+        XLSX.writeFile(wb, filename);
+      };
+
+      // Filtered Directory
+      const filteredDirectory = useMemo(() => {
+        return enrichedMembers.filter(m => {
+          if (dirFilter !== "ALL" && m.status !== dirFilter) return false;
+          if (dirSearch.trim()) {
+            const q = dirSearch.trim().toLowerCase();
+            return (
+              m.memberId.toLowerCase().includes(q) ||
+              m.name.toLowerCase().includes(q) ||
+              m.mobile.includes(q)
+            );
+          }
+          return true;
+        });
+      }, [enrichedMembers, dirFilter, dirSearch]);
+
+      const navItems = [
+        { id: "dashboard", label: "Gate & Home", icon: "⚡" },
+        { id: "members", label: "Members", icon: "👥" },
+        { id: "add", label: "Add New", icon: "➕" },
+        { id: "renew", label: "Renewal", icon: "🔄" },
+        { id: "excel", label: "Excel Sync", icon: "📊" }
+      ];
+
+      return (
+        <div className="min-h-screen bg-zinc-950 text-white pb-24 md:pb-8 md:pl-64">
+          {/* Toast Notification */}
+          {toast && (
+            <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl font-semibold shadow-2xl border transition-all ${
+              toast.type === "error" ? "bg-red-950 border-red-500 text-red-200" : "bg-emerald-950 border-lime-400 text-lime-200"
+            }`}>
+              {toast.msg}
+            </div>
+          )}
+
+          {/* Desktop Sidebar */}
+          <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 bg-zinc-900 border-r border-zinc-800 flex-col p-5">
+            <div className="flex items-center gap-3 mb-8">
+              <div className="w-10 h-10 rounded-xl bg-lime-400 text-zinc-950 font-black flex items-center justify-center text-lg">RE</div>
+              <div>
+                <h1 className="font-black text-xl tracking-tight text-white">RE GYM</h1>
+                <p className="text-xs text-zinc-400">Membership Manager</p>
+              </div>
+            </div>
+            <nav className="space-y-1.5 flex-1">
+              {navItems.map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-left transition ${
+                    activeTab === item.id ? "bg-lime-400 text-zinc-950" : "text-zinc-300 hover:bg-zinc-800"
+                  }`}
+                >
+                  <span>{item.icon}</span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </nav>
+            <button
+              onClick={() => pullFromGoogleSheet(false)}
+              className="mt-4 w-full py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold flex items-center justify-center gap-2"
+            >
+              <span className={`w-2 h-2 rounded-full ${syncState === "live" ? "bg-lime-400" : syncState === "syncing" ? "bg-amber-400 animate-ping" : "bg-red-500"}`}></span>
+              {syncState === "live" ? "Cloud Synced" : syncState === "syncing" ? "Syncing..." : "Retry Sync"}
+            </button>
+          </aside>
+
+          {/* Top Mobile Header */}
+          <header className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur border-b border-zinc-800 px-4 py-3 flex items-center justify-between md:px-8">
+            <div className="flex items-center gap-2.5 md:hidden">
+              <div className="w-8 h-8 rounded-lg bg-lime-400 text-zinc-950 font-black flex items-center justify-center text-sm">RE</div>
+              <span className="font-black text-lg tracking-tight">RE GYM</span>
+            </div>
+            <div className="hidden md:block text-sm text-zinc-400 font-medium">
+              Today: <span className="text-white font-bold">{formatDisplayDate(getTodayISO())}</span>
+            </div>
+            <button
+              onClick={() => pullFromGoogleSheet(false)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-semibold"
+            >
+              <span className={`w-2 h-2 rounded-full ${syncState === "live" ? "bg-lime-400" : syncState === "syncing" ? "bg-amber-400 animate-pulse" : "bg-red-500"}`}></span>
+              <span>{syncState === "live" ? "Live Sync" : syncState === "syncing" ? "Syncing..." : "Offline"}</span>
+              <span className="text-zinc-400">↻</span>
+            </button>
+          </header>
+
+          {/* Main Workspace */}
+          <main className="max-w-5xl mx-auto p-4 md:p-8 space-y-6">
+
+            {/* TAB 1: DASHBOARD & INSTANT GATE CHECK-IN */}
+            {activeTab === "dashboard" && (
+              <>
+                {/* Prominent Member ID Search Box */}
+                <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 md:p-6 shadow-xl">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-lime-400">
+                      Instant Reception Gate Check-In
+                    </label>
+                    {gateQuery && (
+                      <button onClick={() => setGateQuery("")} className="text-xs text-zinc-400 hover:text-white">
+                        Clear ✕
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={gateQuery}
+                    onChange={(e) => setGateQuery(e.target.value)}
+                    placeholder="Enter Member ID (e.g. 7637), Name, or Mobile..."
+                    className="w-full bg-zinc-950 border-2 border-zinc-700 focus:border-lime-400 rounded-xl px-4 py-4 text-xl md:text-2xl font-bold text-white placeholder-zinc-500 outline-none transition"
+                  />
+
+                  {/* Instant Verification Card */}
+                  {gateQuery.trim() !== "" && (
+                    <div className="mt-4 space-y-3">
+                      {gateResults.length === 0 ? (
+                        <div className="p-6 rounded-2xl bg-zinc-800/80 border-2 border-zinc-600 text-center">
+                          <div className="inline-block px-4 py-1.5 rounded-full bg-zinc-700 text-zinc-200 font-black text-sm tracking-wider mb-2">
+                            GREY – MEMBER NOT FOUND
+                          </div>
+                          <p className="text-zinc-300 text-sm">No record matches "{gateQuery}"</p>
+                          <button
+                            onClick={() => {
+                              setNewForm({ ...newForm, memberId: gateQuery.trim() });
+                              setActiveTab("add");
+                            }}
+                            className="mt-3 px-4 py-2 rounded-xl bg-lime-400 text-zinc-950 font-bold text-sm"
+                          >
+                            + Register New Member
+                          </button>
+                        </div>
+                      ) : (
+                        gateResults.map(m => {
+                          const isGreen = m.status === "ACTIVE";
+                          const isOrange = m.status === "EXPIRING_SOON";
+                          const bannerStyle = isGreen
+                            ? "bg-emerald-950/90 border-lime-400"
+                            : isOrange
+                            ? "bg-amber-950/90 border-orange-500"
+                            : "bg-red-950/90 border-red-500";
+                          const badgeStyle = isGreen
+                            ? "bg-lime-400 text-zinc-950"
+                            : isOrange
+                            ? "bg-orange-500 text-zinc-950"
+                            : "bg-red-500 text-white";
+
+                          return (
+                            <div key={m.memberId} className={`p-5 rounded-2xl border-2 ${bannerStyle} transition-all`}>
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <span className={`px-4 py-1.5 rounded-full font-black text-sm md:text-base tracking-wide ${badgeStyle}`}>
+                                  {isGreen ? "GREEN – ACTIVE" : isOrange ? "ORANGE – EXPIRING SOON" : "RED – EXPIRED"}
+                                </span>
+                                <span className="text-sm font-bold px-3 py-1 rounded-lg bg-black/40">
+                                  {m.diffDays >= 0 ? `${m.diffDays} days remaining` : `Expired ${Math.abs(m.diffDays)} days ago`}
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                                <div>
+                                  <p className="text-zinc-400 text-xs">Member ID</p>
+                                  <p className="font-black text-lg text-white">#{m.memberId}</p>
+                                </div>
+                                <div>
+                                  <p className="text-zinc-400 text-xs">Member Name</p>
+                                  <p className="font-bold text-lg text-white">{m.name}</p>
+                                </div>
+                                <div>
+                                  <p className="text-zinc-400 text-xs">Plan</p>
+                                  <p className="font-bold text-white">{PLAN_LABELS[m.plan] || m.plan}</p>
+                                </div>
+                                <div>
+                                  <p className="text-zinc-400 text-xs">Renewal Date</p>
+                                  <p className="font-semibold text-zinc-200">{formatDisplayDate(m.renewalDate)}</p>
+                                </div>
+                                <div>
+                                  <p className="text-zinc-400 text-xs">Expiry Date</p>
+                                  <p className="font-black text-base text-white">{formatDisplayDate(m.validDate)}</p>
+                                </div>
+                                <div>
+                                  <p className="text-zinc-400 text-xs">Mobile</p>
+                                  <p className="font-semibold text-zinc-200">{m.mobile || "-"}</p>
+                                </div>
+                              </div>
+                              {!isGreen && (
+                                <div className="mt-4 pt-3 border-t border-white/10 flex gap-2">
+                                  <button
+                                    onClick={() => {
+                                      handleRenewLookup(m.memberId);
+                                      setActiveTab("renew");
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-lime-400 text-zinc-950 font-bold text-sm"
+                                  >
+                                    Renew Membership Now →
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* KPI Stats Grid */}
+                <section className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
+                  <div className="bg-zinc-900 border border-zinc-800 p-4 rounded-2xl">
+                    <p className="text-xs text-zinc-400 font-semibold">Total Members</p>
+                    <p className="text-3xl font-black mt-1 text-white">{stats.total}</p>
+                  </div>
+                  <div className="bg-zinc-900 border border-lime-400/30 p-4 rounded-2xl">
+                    <p className="text-xs text-lime-400 font-semibold">Active Members</p>
+                    <p className="text-3xl font-black mt-1 text-lime-400">{stats.active}</p>
+                  </div>
+                  <div className="bg-zinc-900 border border-orange-500/30 p-4 rounded-2xl">
+                    <p className="text-xs text-orange-400 font-semibold">Expiring Soon (≤7d)</p>
+                    <p className="text-3xl font-black mt-1 text-orange-400">{stats.expiringSoon}</p>
+                  </div>
+                  <div className="bg-zinc-900 border border-red-500/30 p-4 rounded-2xl">
+                    <p className="text-xs text-red-400 font-semibold">Expired Members</p>
+                    <p className="text-3xl font-black mt-1 text-red-400">{stats.expired}</p>
+                  </div>
+                  <div className="bg-zinc-900 border border-zinc-800 p-4 rounded-2xl">
+                    <p className="text-xs text-zinc-400 font-semibold">Today's New</p>
+                    <p className="text-3xl font-black mt-1 text-white">{stats.todayNew}</p>
+                  </div>
+                  <div className="bg-zinc-900 border border-zinc-800 p-4 rounded-2xl">
+                    <p className="text-xs text-zinc-400 font-semibold">Today's Renewals</p>
+                    <p className="text-3xl font-black mt-1 text-white">{stats.todayRenewals}</p>
+                  </div>
+                </section>
+
+                {/* Expiring Next 7 Days List */}
+                <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 md:p-6">
+                  <h2 className="font-bold text-lg text-orange-400 mb-3">Expiring Within Next 7 Days</h2>
+                  {enrichedMembers.filter(m => m.status === "EXPIRING_SOON").length === 0 ? (
+                    <p className="text-sm text-zinc-400">No memberships expiring in the next 7 days.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {enrichedMembers.filter(m => m.status === "EXPIRING_SOON").map(m => (
+                        <div key={m.memberId} className="flex items-center justify-between p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+                          <div>
+                            <p className="font-bold text-white">#{m.memberId} • {m.name}</p>
+                            <p className="text-xs text-orange-400">Valid until {formatDisplayDate(m.validDate)} ({m.diffDays}d left)</p>
+                          </div>
+                          <button
+                            onClick={() => {
+                              handleRenewLookup(m.memberId);
+                              setActiveTab("renew");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-orange-500 text-zinc-950 font-bold text-xs"
+                          >
+                            Renew
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+
+            {/* TAB 2: MEMBER DIRECTORY */}
+            {activeTab === "members" && (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-xl font-black">All Members ({filteredDirectory.length})</h2>
+                  <button
+                    onClick={() => handleExportExcel(filteredDirectory, "RE_GYM_Filtered_Members.xlsx")}
+                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-lime-400"
+                  >
+                    ⬇ Export Excel
+                  </button>
+                </div>
+
+                <div className="flex flex-col md:flex-row gap-3">
+                  <input
+                    type="text"
+                    value={dirSearch}
+                    onChange={(e) => setDirSearch(e.target.value)}
+                    placeholder="Search ID, Name, or Mobile..."
+                    className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm outline-none focus:border-lime-400"
+                  />
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {["ALL", "ACTIVE", "EXPIRING_SOON", "EXPIRED"].map(f => (
+                      <button
+                        key={f}
+                        onClick={() => setDirFilter(f)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${
+                          dirFilter === f ? "bg-lime-400 text-zinc-950" : "bg-zinc-900 text-zinc-300 border border-zinc-800"
+                        }`}
+                      >
+                        {f.replace("_", " ")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {filteredDirectory.map(m => (
+                    <div key={m.memberId} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-black text-lime-400">#{m.memberId}</span>
+                          <span className="font-bold text-white text-base">{m.name}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            m.status === "ACTIVE" ? "bg-lime-400/20 text-lime-400" :
+                            m.status === "EXPIRING_SOON" ? "bg-orange-500/20 text-orange-400" :
+                            "bg-red-500/20 text-red-400"
+                          }`}>
+                            {m.status.replace("_", " ")}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-1">
+                          Plan: <strong className="text-zinc-200">{m.plan}</strong> • Valid: <strong className="text-zinc-200">{formatDisplayDate(m.validDate)}</strong> • Mobile: {m.mobile || "-"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setSelectedMemberProfile(m)}
+                          className="px-3 py-1.5 rounded-lg bg-zinc-800 text-xs font-semibold"
+                        >
+                          History
+                        </button>
+                        <button
+                          onClick={() => setEditMember(m)}
+                          className="px-3 py-1.5 rounded-lg bg-zinc-800 text-xs font-semibold text-amber-300"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteMember(m.memberId)}
+                          className="px-3 py-1.5 rounded-lg bg-red-950 text-xs font-semibold text-red-300"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredDirectory.length === 0 && (
+                    <p className="text-center text-zinc-500 py-8 text-sm">No members found.</p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* TAB 3: ADD NEW MEMBER */}
+            {activeTab === "add" && (
+              <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 max-w-xl mx-auto">
+                <h2 className="text-xl font-black mb-4">Register New Member</h2>
+                <form onSubmit={handleAddMember} className="space-y-4">
+                  <div>
+                    <label className="block text-xs text-zinc-400 font-bold mb-1">Member ID *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newForm.memberId}
+                      onChange={e => setNewForm({ ...newForm, memberId: e.target.value })}
+                      placeholder="e.g. 7637"
+                      className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-bold outline-none focus:border-lime-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 font-bold mb-1">Member Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newForm.name}
+                      onChange={e => setNewForm({ ...newForm, name: e.target.value })}
+                      placeholder="e.g. Seralathan A"
+                      className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-semibold outline-none focus:border-lime-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 font-bold mb-1">Mobile Number</label>
+                    <input
+                      type="tel"
+                      value={newForm.mobile}
+                      onChange={e => setNewForm({ ...newForm, mobile: e.target.value })}
+                      placeholder="e.g. 9876543210"
+                      className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-semibold outline-none focus:border-lime-400"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-zinc-400 font-bold mb-1">Membership Plan</label>
+                      <select
+                        value={newForm.plan}
+                        onChange={e => setNewForm({ ...newForm, plan: e.target.value })}
+                        className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-bold outline-none focus:border-lime-400"
+                      >
+                        <option value="1M">1M (1 Month)</option>
+                        <option value="3M">3M (3 Months)</option>
+                        <option value="6M">6M (6 Months)</option>
+                        <option value="1Y">1Y (1 Year)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 font-bold mb-1">Renewal / Start Date</label>
+                      <input
+                        type="date"
+                        value={newForm.renewalDate}
+                        onChange={e => setNewForm({ ...newForm, renewalDate: e.target.value })}
+                        className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-semibold outline-none focus:border-lime-400"
+                      />
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-zinc-950 border border-lime-400/30 flex items-center justify-between">
+                    <span className="text-xs text-zinc-400">Calculated Valid Date:</span>
+                    <span className="font-black text-lime-400 text-base">
+                      {formatDisplayDate(addCalendarMonths(newForm.renewalDate, newForm.plan))}
+                    </span>
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-black text-base transition"
+                  >
+                    Save Member to Database
+                  </button>
+                </form>
+              </section>
+            )}
+
+            {/* TAB 4: MEMBERSHIP RENEWAL */}
+            {activeTab === "renew" && (
+              <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 md:p-6 max-w-xl mx-auto space-y-5">
+                <h2 className="text-xl font-black">Membership Renewal</h2>
+                <div>
+                  <label className="block text-xs text-zinc-400 font-bold mb-1">Enter Existing Member ID</label>
+                  <input
+                    type="text"
+                    value={renewSearchId}
+                    onChange={e => handleRenewLookup(e.target.value)}
+                    placeholder="Type Member ID (e.g. 7637)..."
+                    className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 text-lg font-bold outline-none focus:border-lime-400"
+                  />
+                </div>
+
+                {renewTarget ? (
+                  <form onSubmit={handleConfirmRenewal} className="space-y-4">
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-1">
+                      <p className="font-black text-lg text-white">#{renewTarget.memberId} – {renewTarget.name}</p>
+                      <p className="text-xs text-zinc-400">
+                        Current Status: <strong className={renewTarget.status === "EXPIRED" ? "text-red-400" : "text-lime-400"}>{renewTarget.status}</strong> • Current Expiry: <strong className="text-white">{formatDisplayDate(renewTarget.validDate)}</strong>
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-zinc-400 font-bold mb-1">Select New Plan</label>
+                        <select
+                          value={renewPlan}
+                          onChange={e => setRenewPlan(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-bold outline-none focus:border-lime-400"
+                        >
+                          <option value="1M">1M (1 Month)</option>
+                          <option value="3M">3M (3 Months)</option>
+                          <option value="6M">6M (6 Months)</option>
+                          <option value="1Y">1Y (1 Year)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 font-bold mb-1">Renewal Start Date</label>
+                        <input
+                          type="date"
+                          value={renewStartDate}
+                          onChange={e => setRenewStartDate(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 font-semibold outline-none focus:border-lime-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-lime-400/30 flex items-center justify-between">
+                      <span className="text-xs text-zinc-400">New Expiry Date:</span>
+                      <span className="font-black text-lime-400 text-base">
+                        {formatDisplayDate(addCalendarMonths(renewStartDate, renewPlan))}
+                      </span>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-black text-base"
+                    >
+                      Confirm & Save Renewal
+                    </button>
+                  </form>
+                ) : (
+                  renewSearchId.trim() !== "" && (
+                    <p className="text-sm text-red-400">Member ID "{renewSearchId}" not found.</p>
+                  )
+                )}
+              </section>
+            )}
+
+            {/* TAB 5: EXCEL IMPORT / EXPORT */}
+            {activeTab === "excel" && (
+              <section className="space-y-5 max-w-xl mx-auto">
+                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+                  <h2 className="text-xl font-black">Excel Import & Backup</h2>
+                  <p className="text-xs text-zinc-400">
+                    Upload `.xlsx` or `.xls` with columns: <strong>Member ID, Member Name, Membership Plan, Renewal Date, Mobile Number</strong>. Expiry dates calculate automatically.
+                  </p>
+
+                  <div>
+                    <label className="block text-xs text-zinc-400 font-bold mb-1">Duplicate Member ID Handling</label>
+                    <select
+                      value={importMode}
+                      onChange={e => setImportMode(e.target.value)}
+                      className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                    >
+                      <option value="update">Update Existing Records & Add New</option>
+                      <option value="skip">Skip Existing IDs & Only Add New</option>
+                    </select>
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={handleExcelUpload}
+                    className="hidden"
+                  />
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full py-4 rounded-xl bg-lime-400 text-zinc-950 font-black text-base"
+                  >
+                    📂 Upload Excel File (.xlsx / .xls)
+                  </button>
+
+                  {importReport && (
+                    <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-xs space-y-1">
+                      <p className="font-bold text-lime-400">Import Summary:</p>
+                      <p>Total Rows Read: {importReport.total}</p>
+                      <p>New Added: {importReport.added} • Updated: {importReport.updated} • Skipped: {importReport.skipped}</p>
+                      {importReport.errors.length > 0 && (
+                        <p className="text-red-400">{importReport.errors.join(", ")}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-base">Download Full Database</h3>
+                    <p className="text-xs text-zinc-400">Export all {members.length} members as Excel</p>
+                  </div>
+                  <button
+                    onClick={() => handleExportExcel()}
+                    className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 font-bold text-sm text-lime-400"
+                  >
+                    ⬇ Download .xlsx
+                  </button>
+                </div>
+              </section>
+            )}
+          </main>
+
+          {/* Edit Member Modal */}
+          {editMember && (
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+              <form onSubmit={handleSaveEdit} className="bg-zinc-900 border border-zinc-700 rounded-2xl p-5 w-full max-w-md space-y-3">
+                <h3 className="font-black text-lg">Edit Member #{editMember.memberId}</h3>
+                <input
+                  type="text"
+                  required
+                  value={editMember.name}
+                  onChange={e => setEditMember({ ...editMember, name: e.target.value })}
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm"
+                />
+                <input
+                  type="tel"
+                  value={editMember.mobile}
+                  onChange={e => setEditMember({ ...editMember, mobile: e.target.value })}
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={editMember.plan}
+                    onChange={e => setEditMember({ ...editMember, plan: e.target.value })}
+                    className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm"
+                  >
+                    <option value="1M">1M</option>
+                    <option value="3M">3M</option>
+                    <option value="6M">6M</option>
+                    <option value="1Y">1Y</option>
+                  </select>
+                  <input
+                    type="date"
+                    value={editMember.renewalDate}
+                    onChange={e => setEditMember({ ...editMember, renewalDate: e.target.value })}
+                    className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setEditMember(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Cancel</button>
+                  <button type="submit" className="px-4 py-2 rounded-xl bg-lime-400 text-zinc-950 text-xs font-black">Save Changes</button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* Member Renewal History Modal */}
+          {selectedMemberProfile && (
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+              <div className="bg-zinc-900 border border-zinc-700 rounded-2xl p-5 w-full max-w-md space-y-3">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-black text-lg">#{selectedMemberProfile.memberId} – {selectedMemberProfile.name}</h3>
+                  <button onClick={() => setSelectedMemberProfile(null)} className="text-zinc-400">✕</button>
+                </div>
+                <p className="text-xs text-zinc-400">Renewal History:</p>
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {renewals.filter(r => r.memberId === selectedMemberProfile.memberId).map((r, i) => (
+                    <div key={i} className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
+                      <p className="font-bold text-lime-400">Plan: {r.plan}</p>
+                      <p className="text-zinc-300">{formatDisplayDate(r.startDate)} → {formatDisplayDate(r.expiryDate)}</p>
+                    </div>
+                  ))}
+                  {renewals.filter(r => r.memberId === selectedMemberProfile.memberId).length === 0 && (
+                    <p className="text-xs text-zinc-500">Current active plan: {selectedMemberProfile.plan} ({formatDisplayDate(selectedMemberProfile.renewalDate)} → {formatDisplayDate(selectedMemberProfile.validDate)})</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Mobile Navigation */}
+          <nav className="md:hidden fixed bottom-0 inset-x-0 bg-zinc-900/95 backdrop-blur border-t border-zinc-800 flex justify-around py-2 z-40">
+            {navItems.map(item => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center px-2 py-1 rounded-xl text-[11px] font-bold ${
+                  activeTab === item.id ? "text-lime-400" : "text-zinc-400"
+                }`}
+              >
+                <span className="text-lg mb-0.5">{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
