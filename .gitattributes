@@ -1,0 +1,22 @@
+# Normalise line endings: LF in the repository and in the working tree on every OS.
+# (The deployment host is Linux; CRLF in shell/JS files there is a real defect source.)
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.db binary
+*.xlsx binary
+*.gz binary
+
+# The frozen legacy artefact is evidence: byte-for-byte identical to tag v0-legacy,
+# never normalised, never converted.
+legacy/index.html -text -eol
+
+# Docs: keep markdown diff-able but tolerate trailing spaces in prose
+*.md text eol=lf
