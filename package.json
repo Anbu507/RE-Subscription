@@ -1,0 +1,22 @@
+{
+  "name": "regym-membership-manager",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RE GYM membership, subscription and payment management",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/src/server.js",
+    "migrate": "node --env-file-if-exists=.env server/scripts/migrate.mjs",
+    "create-owner": "node --env-file-if-exists=.env server/scripts/create-owner.mjs",
+    "backup": "node --env-file-if-exists=.env server/scripts/backup.mjs",
+    "test": "node --test --test-isolation=none \"server/test/*.test.js\"",
+    "test:tz": "node server/scripts/test-tz.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "zod": "^3.24.1"
+  }
+}

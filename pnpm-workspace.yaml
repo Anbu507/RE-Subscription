@@ -1,0 +1,7 @@
+﻿# pnpm settings live here (pnpm >= 10 reads configuration from this file).
+# nodeLinker: hoisted creates real directories in node_modules instead of
+# junctions. The isolated (default) layout relies on reparse points, which do not
+# resolve reliably on Windows under a restricted token, and which we do not need
+# for an application with two direct dependencies.
+nodeLinker: hoisted
+storeDir: var/.pnpm-store
