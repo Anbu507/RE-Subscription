@@ -12,6 +12,8 @@ Review these in order. Nothing here is implementation; Phase 0 starts only after
 | [`API.md`](<API.md>) | Every endpoint, request/response shapes, error catalogue, rate limits, worked examples |
 | [`WORKFLOWS.md`](<WORKFLOWS.md>) | Flow + sequence diagrams: registration, gate lookup, renewal, payments/receipts, void, archive, import, cutover, state machines, edge cases |
 | [`DECISIONS-AND-QUESTIONS.md`](<DECISIONS-AND-QUESTIONS.md>) | What your answers locked in, what I assumed, and the 14 questions that need the gym master |
+| [`PHASE-1.md`](<PHASE-1.md>) | What Phase 1 shipped: database structure, endpoints, auth, test evidence, deviations, known limitations |
+| [`adr/`](<adr/README.md>) | Why each irreversible choice was made (9 records) |
 
 ## Verified so far
 
@@ -36,18 +38,23 @@ The eleven printed checks come with seventeen further negated assertions (immuta
 duplicate codes, second admission fee, inverted dates, over-discount, malformed mobile, zero payment, unknown
 method, retry-safe payment, append-only audit) that must raise — they all do.
 
-## Not yet done (deliberately)
+## Implementation status
 
-* No `server/` or `web/` code — Phase 1 begins after approval.
+* Phase 0: repository safety, docs, ADRs, runbook — complete and committed.
+* Phase 1: database, migrations, auth, member API, audit log — complete; see [`PHASE-1.md`](<PHASE-1.md>).
 * No call to the legacy Apps Script endpoint; the live Google Sheet is untouched.
-* No dependency installed, no lockfile, no package.json.
+* `web/` (the React SPA) arrives in Phase 2.
 
-## Current repository state (after Phase 0)
+## Current repository state (after Phase 1)
 
 ```
 v0-legacy             —  annotated tag → 5953cdf, the frozen original (single-file prototype)
-main                  —  Phase 0: docs, ADRs, runbook, .gitignore, README
+main
 ├─ legacy/            —  index.html, byte-identical to v0-legacy:index.html (blob 51b649e)
-├─ docs/              —  design set + adr/ + RUNBOOK.md + schema.sql + validate_schema.py
-└─ README.md          —  project overview and setup
+├─ docs/              —  design set + adr/ + schema.sql + RUNBOOK.md + PHASE-1.md
+├─ server/            —  Express API: db/, domain/, repositories/, services/, routes/, middleware/, test/
+├─ var/               —  runtime data, git-ignored (database, backups)
+└─ README.md          —  project overview, setup, roadmap
 ```
+
+Runtime dependencies: `express`, `zod`. Everything else is Node 24 built-in.

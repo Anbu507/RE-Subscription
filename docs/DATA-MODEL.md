@@ -271,10 +271,16 @@ Neither view stores status; status needs "today", which is passed from the app (
 ```
 end_date(start, months, days):
     d = start
+    if months > 0:    d = (d.year, d.month + months, min(d.day, days_in_target_month))
     if days > 0:      d = d + days          # civil-date arithmetic, no timezone
-    if months > 0:    target = (d.year, d.month + months, min(d.day, days_in_target_month))
-    return target        # INCLUSIVE last valid day
+    return d            # INCLUSIVE last valid day
 ```
+
+> **Correction (Phase 1, found during implementation):** an earlier revision of this section added the custom
+> days *before* the months, and its worked examples were one day short of the legacy behaviour. The implemented
+> rule — months first with month-end clamping, then days, and the end date being the inclusive last valid day —
+> is exactly what the legacy `addCalendarMonths` produced, and it is locked by tests in
+> `server/test/dates.test.js`. The owner's members keep the expiry dates they already have.
 
 Examples that must pass as tests:
 
@@ -282,14 +288,14 @@ Examples that must pass as tests:
 |---|---|---|
 | 2026-01-31 | 1M | 2026-02-28 |
 | 2028-01-31 | 1M | 2028-02-29 (leap) |
-| 2026-11-27 | 1M | 2026-12-26 |
-| 2026-11-27 | 3M | 2027-02-26 |
-| 2026-11-27 | 1Y | 2027-11-26 |
+| 2026-11-27 | 1M | 2026-12-27 |
+| 2026-11-27 | 3M | 2027-02-27 |
+| 2026-11-27 | 1Y | 2027-11-27 |
 | 2026-11-27 | 0M + 45d | 2027-01-11 |
 | 2026-11-27 | 1M + 10d | 2027-01-06 |
 
-Note the semantics: a member starting 27 Nov on a 1-month plan is valid **through 26 Dec**, and the gate shows
-"valid until 26-Dec-2026". This matches the legacy `addCalendarMonths` and therefore the owner's mental model.
+Note the semantics: a member starting 27 Nov on a 1-month plan is valid **through 27 Dec**, and the gate shows
+"valid until 27-Dec-2026". This matches the legacy `addCalendarMonths` and therefore the owner's mental model.
 
 ### 5.2 Effective status (computed, never stored)
 

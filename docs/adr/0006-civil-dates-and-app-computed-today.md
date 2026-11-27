@@ -8,7 +8,7 @@ The legacy app has a real date bug: `new Date().toISOString()` (UTC) is compared
 prefix, so renewals between 00:00 and 05:30 IST are counted on the previous day. The same class of bug makes
 "days remaining" off by one via `Math.round(ms / 86400000)`.
 
-Two different kinds of time are being mixed: **a business day** ("this membership is valid until 26-Dec-2026") and
+Two different kinds of time are being mixed: **a business day** ("this membership is valid until 27-Dec-2026") and
 **an instant** ("this row was created at 15:41Z").
 
 ## Decision

@@ -153,7 +153,7 @@ flagged, so staff understand "he is archived, not missing".
     "member": { "id": 41, "member_code": "7637", "name": "Seralathan A", "mobile": "9876543210",
                 "status": "active", "joined_on": "2026-11-27" },
     "subscription": { "id": 118, "plan_code": "1M", "plan_name": "1 Month",
-                      "start_date": "2026-11-27", "end_date": "2026-12-26",
+                      "start_date": "2026-11-27", "end_date": "2026-12-27",
                       "settlement": "paid", "total_paise": 110000, "paid_paise": 110000, "balance_paise": 0 },
     "status": "active",
     "days_remaining": 29,
@@ -209,7 +209,7 @@ shape as the gate), plus `archived_at`. One request fills the whole directory �
 ```json
 { "data": {
     "member": { "id": 41, "member_code": "7637", "name": "Seralathan A", "join_date": "2026-11-27" },
-    "subscription": { "id": 118, "start_date": "2026-11-27", "end_date": "2026-12-26",
+    "subscription": { "id": 118, "start_date": "2026-11-27", "end_date": "2026-12-27",
                       "total_paise": 110000, "settlement": "paid", "balance_paise": 0 },
     "payment": { "id": 901, "receipt_no": "RE-2026-0001", "amount_paise": 110000, "method": "upi" },
     "receipt": { "text": "…", "wa_me_url": "https://wa.me/9198XXXXXXXX?text=…" }
@@ -257,9 +257,9 @@ row — and every report — untouched.
 Powers the two-input renewal screen (ID → plan).
 ```json
 { "data": {
-    "suggested_start_date": "2026-12-27",
+    "suggested_start_date": "2026-12-28",
     "date_rule": "day_after_expiry",          // or "today_when_expired"
-    "current_end_date": "2026-12-26",
+    "current_end_date": "2026-12-27",
     "suggested_plan_id": 1,
     "admission_already_charged": true,
     "outstanding_paise": 0,
@@ -346,11 +346,11 @@ Server behaviour (inside one transaction):
   "receipt_no": "RE-2026-0001", "paid_on": "2026-11-27", "amount_paise": 110000,
   "method": "upi", "voided": false,
   "member": { "member_code": "7637", "name": "Seralathan A", "mobile": "9876543210" },
-  "period": { "plan_name": "1 Month", "start_date": "2026-11-27", "end_date": "2026-12-26" },
+  "period": { "plan_name": "1 Month", "start_date": "2026-11-27", "end_date": "2026-12-27" },
   "breakdown": { "price_paise": 60000, "discount_paise": 0, "admission_fee_paise": 50000,
                  "total_paise": 110000, "balance_paise": 0 },
   "gym": { "name": "RE GYM", "phone": "…", "address": "…" },
-  "text": "RE GYM\nReceipt RE-2026-0001 · 27-Nov-2026\nMember: 7637 – Seralathan A\nPlan: 1 Month (27-Nov-2026 to 26-Dec-2026)\nAdmission: ₹500 · Membership: ₹600\nPaid: ₹1,100 by UPI\nBalance: ₹0\nThank you!",
+  "text": "RE GYM\nReceipt RE-2026-0001 · 27-Nov-2026\nMember: 7637 – Seralathan A\nPlan: 1 Month (27-Nov-2026 to 27-Dec-2026)\nAdmission: ₹500 · Membership: ₹600\nPaid: ₹1,100 by UPI\nBalance: ₹0\nThank you!",
   "wa_me_url": "https://wa.me/9198XXXXXXXX?text=RE%20GYM%0AReceipt…"
 } }
 ```
@@ -442,7 +442,7 @@ Dry run returns a report and writes nothing:
 { "data": { "total_rows": 245, "valid": 240, "new": 232, "duplicates": 8, "invalid": [
     { "row": 17, "column": "Renewal Date", "message": "Unparseable date: '31/13/2026'" } ],
   "preview": [ { "row": 2, "member_code": "7637", "name": "…", "plan_code": "1M",
-                 "start_date": "2026-11-27", "end_date": "2026-12-26" } ] } }
+                 "start_date": "2026-11-27", "end_date": "2026-12-27" } ] } }
 ```
 `commit=true` applies all valid rows in one transaction and returns `{ created, updated, skipped, invalid[] }`.
 Invalid rows are **never** silently defaulted (the legacy `parseFlexibleDate → today` bug dies here).

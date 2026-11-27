@@ -197,7 +197,7 @@ mobile, the receipt is still produced and can be copied or shown on screen.
 RE GYM
 Receipt RE-2026-0001 · 27-Nov-2026
 Member: 7637 – Seralathan A
-Plan: 1 Month (27-Nov-2026 to 26-Dec-2026)
+Plan: 1 Month (27-Nov-2026 to 27-Dec-2026)
 Admission: ₹500 · Membership: ₹600
 Paid: ₹1,100 by UPI
 Balance: ₹0

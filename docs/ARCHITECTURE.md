@@ -161,7 +161,7 @@ Response envelope:
 { "data": [ ... ], "meta": { "page": 1, "pageSize": 25, "total": 231, "totalPages": 10 } }
 
 // error
-{ "error": { "code": "PERIOD_OVERLAP", "message": "This period overlaps the member's current plan (until 26-Dec-2026).",
+{ "error": { "code": "PERIOD_OVERLAP", "message": "This period overlaps the member's current plan (until 27-Dec-2026).",
              "fields": { "start_date": "overlaps" }, "requestId": "01HC…" } }
 ```
 

@@ -59,7 +59,7 @@ must_pass(
     """INSERT INTO subscriptions
        (member_id,plan_id,plan_code,plan_name,duration_months,duration_days,
         start_date,end_date,price_paise,discount_paise,admission_fee_paise,source,created_at,created_by)
-       VALUES (1,1,'1M','1 Month',1,0,'2026-11-27','2026-12-26',60000,0,50000,'new',?,1)""",
+       VALUES (1,1,'1M','1 Month',1,0,'2026-11-27','2026-12-27',60000,0,50000,'new',?,1)""",
     (NOW,),
 )
 
