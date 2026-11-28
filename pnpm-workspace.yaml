@@ -1,7 +1,13 @@
-﻿# pnpm settings live here (pnpm >= 10 reads configuration from this file).
+# Workspace members. The root package is the API/server; web is the SPA.
+# pnpm settings live here too (pnpm >= 10 reads configuration from this file).
+packages:
+  - web
+
 # nodeLinker: hoisted creates real directories in node_modules instead of
 # junctions. The isolated (default) layout relies on reparse points, which do not
 # resolve reliably on Windows under a restricted token, and which we do not need
 # for an application with two direct dependencies.
 nodeLinker: hoisted
 storeDir: var/.pnpm-store
+allowBuilds:
+  esbuild: true

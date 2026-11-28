@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+/*
+  RE GYM design tokens.
+  The identity is the original one — near-black zinc surfaces with a lime accent —
+  refined into a consistent admin system: three surface levels, one accent, two
+  semantic pairs (positive / attention) plus danger.
+*/
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  --color-ink-950: #08080a;
+  --color-ink-900: #0d0d11;
+  --color-ink-850: #12121a;
+  --color-ink-800: #1a1a22;
+
+  --radius-card: 1rem;
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -16px rgb(0 0 0 / 0.9);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    @apply bg-zinc-950 text-zinc-100 antialiased;
+    font-family: var(--font-sans);
+  }
+
+  /* Visible, consistent keyboard focus everywhere. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-lime-400/70 ring-offset-2 ring-offset-zinc-950;
+  }
+
+  ::selection {
+    @apply bg-lime-400/25 text-white;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  /* Remove the spinners from number inputs used for money/IDs. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-zinc-950;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-zinc-800;
+    border: 2px solid #09090b;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-zinc-700;
+  }
+}
+
+@layer utilities {
+  /* Screen-reader-only, used for chart data tables and skip links. */
+  .sr-only-focusable:not(:focus):not(:focus-within) {
+    @apply sr-only;
+  }
+
+  .divide-row > * + * {
+    @apply border-t border-zinc-800/80;
+  }
+
+  .animate-rise {
+    animation: rise 180ms ease-out both;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-rise,
+    .animate-pulse,
+    .animate-spin {
+      animation: none !important;
+    }
+  }
+}
