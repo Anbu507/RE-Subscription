@@ -7,6 +7,8 @@
  *   -> CSRF -> rate limit -> routes -> 404 -> error handler
  */
 import express from 'express';
+import { existsSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { AppError } from './lib/errors.js';
 import { createLogger } from './lib/logger.js';
 import { attachSession } from './middleware/auth.js';
@@ -15,13 +17,16 @@ import { createRateLimiter, csrfGuard, requestId, securityHeaders } from './midd
 import { createAuthService } from './services/auth.service.js';
 import { createMembersService } from './services/members.service.js';
 import { createUsersService } from './services/users.service.js';
+import { createDashboardService } from './services/dashboard.service.js';
 import { createSettingsService } from './services/settings.service.js';
 import * as auditService from './services/audit.service.js';
 import * as plansRepo from './repositories/plans.repo.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createGateRouter, createMembersRouter } from './routes/members.routes.js';
 import { createAuditRouter, createPlansRouter, createSettingsRouter, createUsersRouter } from './routes/admin.routes.js';
+import { createDashboardRouter } from './routes/dashboard.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
+import { PROJECT_ROOT } from './config.js';
 
 /**
  * @param {object} options
@@ -29,10 +34,14 @@ import { createHealthRouter } from './routes/health.routes.js';
  * @param {object} options.config
  * @param {() => Date} [options.now]
  * @param {object} [options.logger]
- * @param {{version?: string, trustedProxy?: boolean}} [options.meta]
+ * @param {{version?: string, trustedProxy?: boolean, serveWeb?: boolean}} [options.meta]
  */
 export function createApp({ db, config, now = () => new Date(), logger, meta = {} }) {
   const log = logger ?? createLogger({ level: config.logLevel });
+  const webDist = join(PROJECT_ROOT, 'web', 'dist');
+  // API tests opt out of static serving so their expectations do not depend on
+  // whether somebody happened to run a frontend build first.
+  const serveWeb = meta.serveWeb ?? true;
   const app = express();
 
   app.disable('x-powered-by');
@@ -70,6 +79,7 @@ export function createApp({ db, config, now = () => new Date(), logger, meta = {
   const membersService = createMembersService({ db, config, now });
   const usersService = createUsersService({ db, config, now });
   const settingsService = createSettingsService({ db, now });
+  const dashboardService = createDashboardService({ db, config, now });
 
   // --- session + CSRF --------------------------------------------------------
   app.use(attachSession({ db, config, now }));
@@ -86,26 +96,51 @@ export function createApp({ db, config, now = () => new Date(), logger, meta = {
   api.use('/settings', createSettingsRouter({ settingsService, clientIp }));
   api.use('/plans', createPlansRouter({ db, plansRepo }));
   api.use('/audit', createAuditRouter({ db, auditService }));
+  api.use('/dashboard', createDashboardRouter({ dashboardService }));
 
   app.use('/api/v1', api);
 
-  // --- SPA placeholder (Phase 2 serves the built app here) -------------------
-  app.use((req, res, next) => {
-    if (req.method !== 'GET') return next();
-    if (req.path.startsWith('/api')) return next(new AppError('ROUTE_NOT_FOUND'));
-    return res.status(404).json({
-      error: {
-        code: 'ROUTE_NOT_FOUND',
-        message: 'The web application is not built yet (Phase 2).',
-        requestId: req.id,
-      },
+  // --- static SPA (same origin as the API: first-party cookies, no CORS) ------
+  if (serveWeb && existsSync(join(webDist, 'index.html'))) {
+    app.use(
+      express.static(webDist, {
+        index: false,
+        setHeaders(res, filePath) {
+          // Vite fingerprints everything under /assets, so it can be cached forever.
+          if (filePath.includes(`${sep}assets${sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
+
+    // Client-side routing: every non-API GET returns the shell so /members/12 works
+    // on a hard refresh.
+    app.get(/^(?!\/api).*/, (req, res, next) => {
+      if (req.method !== 'GET') return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.sendFile(join(webDist, 'index.html'));
     });
-  });
+  } else {
+    app.use((req, res, next) => {
+      if (req.method !== 'GET') return next();
+      if (req.path.startsWith('/api')) return next(new AppError('ROUTE_NOT_FOUND'));
+      return res.status(503).json({
+        error: {
+          code: 'WEB_NOT_BUILT',
+          message: 'The web application has not been built yet. Run: pnpm build',
+          requestId: req.id,
+        },
+      });
+    });
+  }
 
   app.use(createErrorHandler({ logger: log, config }));
 
   // Expose internals for tests without re-wiring anything.
-  app.locals.services = { authService, membersService, usersService, settingsService };
+  app.locals.services = { authService, membersService, usersService, settingsService, dashboardService };
   app.locals.logger = log;
 
   return app;

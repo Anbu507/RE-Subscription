@@ -239,19 +239,27 @@ export function counts(db, { today, windowEnd }) {
   const row = db
     .prepare(`
       SELECT
-        SUM(CASE WHEN member_status = 'active' THEN 1 ELSE 0 END)                                   AS total,
-        SUM(CASE WHEN member_status = 'archived' THEN 1 ELSE 0 END)                                  AS archived,
-        SUM(CASE WHEN member_status = 'active' AND end_date IS NOT NULL
-                  AND end_date > ? THEN 1 ELSE 0 END)                                                AS active,
+        SUM(CASE WHEN member_status = 'active' THEN 1 ELSE 0 END)                                    AS total,
+        SUM(CASE WHEN member_status = 'archived' THEN 1 ELSE 0 END)                                   AS archived,
+        -- "active" = a subscription still valid TODAY (an expiring one counts as active)
+        SUM(CASE WHEN member_status = 'active' AND end_date IS NOT NULL AND end_date >= ?
+                 THEN 1 ELSE 0 END)                                                                   AS active_now,
+        -- "inactive" = no subscription at all, or one that has already lapsed
+        SUM(CASE WHEN member_status = 'active' AND (end_date IS NULL OR end_date < ?)
+                 THEN 1 ELSE 0 END)                                                                   AS inactive_now,
+        SUM(CASE WHEN member_status = 'active' AND end_date IS NOT NULL AND end_date > ?
+                 THEN 1 ELSE 0 END)                                                                   AS active,
         SUM(CASE WHEN member_status = 'active' AND end_date >= ? AND end_date <= ? THEN 1 ELSE 0 END) AS expiring,
         SUM(CASE WHEN member_status = 'active' AND end_date IS NOT NULL AND end_date < ? THEN 1 ELSE 0 END) AS expired,
         SUM(CASE WHEN member_status = 'active' AND end_date IS NULL THEN 1 ELSE 0 END)                AS no_plan
       FROM v_member_current
     `)
-    .get(windowEnd, today, windowEnd, today);
+    .get(today, today, windowEnd, today, windowEnd, today);
   return {
     total: Number(row?.total ?? 0),
     archived: Number(row?.archived ?? 0),
+    activeNow: Number(row?.active_now ?? 0),
+    inactiveNow: Number(row?.inactive_now ?? 0),
     active: Number(row?.active ?? 0),
     expiring: Number(row?.expiring ?? 0),
     expired: Number(row?.expired ?? 0),
@@ -279,4 +287,64 @@ export function lookup(db, { q, limit = 6 }) {
       LIMIT ?
     `)
     .all(lowered, lowered, `%${term}%`, Math.min(Math.max(limit, 1), 20));
+}
+
+/**
+ * Registration statistics, by business day. Used by the dashboard.
+ * Months with no registrations are returned with count 0 (the caller does not
+ * have to fill gaps), because a missing month must read as zero, not as "unknown".
+ *
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {object} params
+ * @param {string} params.today       YYYY-MM-DD
+ * @param {string} params.monthStart  first day of the current month
+ * @param {string} params.weekStart   today - 6 days
+ * @param {{month: string}[]} params.months  e.g. [{month:'2026-06'}, ...]
+ */
+export function registrationStats(db, { today, monthStart, weekStart, months }) {
+  const totals = db
+    .prepare(`
+      SELECT
+        SUM(CASE WHEN join_date = ? THEN 1 ELSE 0 END)                AS today,
+        SUM(CASE WHEN join_date >= ? THEN 1 ELSE 0 END)               AS last_7_days,
+        SUM(CASE WHEN join_date >= ? AND join_date <= ? THEN 1 ELSE 0 END) AS this_month,
+        SUM(CASE WHEN join_date > ? THEN 1 ELSE 0 END)                AS future_dated
+      FROM members
+    `)
+    .get(today, weekStart, monthStart, today, today);
+
+  const rows = db
+    .prepare(`
+      SELECT substr(join_date, 1, 7) AS month, COUNT(*) AS count
+      FROM members
+      WHERE join_date >= ?
+      GROUP BY month
+    `)
+    .all(`${months[0]?.month ?? today.slice(0, 7)}-01`);
+
+  const byMonth = new Map(rows.map((row) => [row.month, Number(row.count ?? 0)]));
+
+  return {
+    today: Number(totals?.today ?? 0),
+    last7Days: Number(totals?.last_7_days ?? 0),
+    thisMonth: Number(totals?.this_month ?? 0),
+    futureDated: Number(totals?.future_dated ?? 0),
+    byMonth: months.map((entry) => ({ month: entry.month, count: byMonth.get(entry.month) ?? 0 })),
+  };
+}
+
+/**
+ * Most recently registered members (active records only), for the dashboard.
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {number} [limit]
+ */
+export function recent(db, limit = 5) {
+  return db
+    .prepare(`
+      ${VIEW_SELECT}
+      WHERE v.member_status = 'active'
+      ORDER BY m.join_date DESC, m.id DESC
+      LIMIT ?
+    `)
+    .all(Math.min(Math.max(limit, 1), 20));
 }

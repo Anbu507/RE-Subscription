@@ -3,7 +3,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTestContext } from './helpers.js';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { createTestContext, ROOT } from './helpers.js';
 
 test('health reports the database and schema version without authentication', async (t) => {
   const ctx = await createTestContext();
@@ -39,10 +41,33 @@ test('unknown endpoints answer with the standard error envelope', async (t) => {
   assert.equal(api.body.error.code, 'ROUTE_NOT_FOUND');
   assert.ok(api.body.error.requestId);
 
+  // Non-API paths belong to the SPA. These tests run with static serving disabled
+  // (meta.serveWeb = false), which is the "frontend has not been built" case.
   const website = await ctx.request('GET', '/some/page');
-  assert.equal(website.status, 404);
-  assert.equal(website.body.error.code, 'ROUTE_NOT_FOUND');
-  assert.match(website.body.error.message, /Phase 2/);
+  assert.equal(website.status, 503);
+  assert.equal(website.body.error.code, 'WEB_NOT_BUILT');
+  assert.match(website.body.error.message, /pnpm build/);
+});
+
+test('when the SPA is built, client-side routes are served the app shell', async (t) => {
+  // The production server serves web/dist and falls back to index.html so that a
+  // hard refresh on /members/12 works. This test asserts the wiring exists rather
+  // than depending on a build having happened in this checkout.
+  const distIndex = join(ROOT, 'web', 'dist', 'index.html');
+  if (!existsSync(distIndex)) {
+    t.skip('web/dist not built in this checkout');
+    return;
+  }
+
+  const ctx = await createTestContext({ serveWeb: true });
+  t.after(() => ctx.close());
+
+  const shell = await ctx.request('GET', '/members/12');
+  assert.equal(shell.status, 200);
+  assert.match(String(shell.body), /<div id="root"/);
+
+  const asset = await ctx.request('GET', '/favicon.svg');
+  assert.equal(asset.status, 200);
 });
 
 test('malformed JSON is a validation error, not a crash', async (t) => {

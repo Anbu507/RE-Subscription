@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { openDatabase } from '../src/db/index.js';
 import { runMigrations } from '../src/db/migrate.js';
 import { seedReferenceData } from '../src/db/seed.js';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, PROJECT_ROOT } from '../src/config.js';
 import { createApp } from '../src/app.js';
 import { createLogger } from '../src/lib/logger.js';
 import { hashPassword } from '../src/lib/password.js';
@@ -18,6 +18,9 @@ import * as usersRepo from '../src/repositories/users.repo.js';
 export const OWNER_PASSWORD = 'owner-passphrase-1';
 export const STAFF_PASSWORD = 'staff-passphrase-1';
 
+/** Repository root, so tests can look for build artefacts without hard-coded paths. */
+export const ROOT = PROJECT_ROOT;
+
 /** Quiet logger so test output stays readable. */
 const silentLogger = createLogger({ level: 'silent', sink: () => {} });
 
@@ -25,9 +28,9 @@ const silentLogger = createLogger({ level: 'silent', sink: () => {} });
  * @param {object} [options]
  * @param {string} [options.nowIso]
  * @param {boolean} [options.withStaff]
- * @param {string} [options.scryptPreset] 'fast' for tests that only need a hash
+ * @param {boolean} [options.serveWeb]  serve web/dist from the app under test
  */
-export async function createTestContext({ nowIso = '2026-11-27T04:30:00.000Z', withStaff = true } = {}) {
+export async function createTestContext({ nowIso = '2026-11-27T04:30:00.000Z', withStaff = true, serveWeb = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'regym-test-'));
   const databasePath = join(dir, 'regym.db');
 
@@ -70,7 +73,9 @@ export async function createTestContext({ nowIso = '2026-11-27T04:30:00.000Z', w
     });
   }
 
-  const app = createApp({ db, config, now, logger: silentLogger, meta: { version: 'test' } });
+  // serveWeb:false by default keeps API expectations independent of whether
+  // web/dist exists in this checkout.
+  const app = createApp({ db, config, now, logger: silentLogger, meta: { version: 'test', serveWeb } });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
