@@ -7,9 +7,9 @@ A gym subscription management system for a single gym in India: members, plans, 
 receipts, days-left tracking, and the reports an owner needs to run the place. Built to replace a paper register
 without teaching him a new way of working.
 
-**Status: Phase 0 complete · Phase 1 complete (backend foundation) · Phase 2 starts after review.**
-The API runs and is tested; the web UI arrives in Phase 2. The legacy prototype is preserved untouched in
-[`legacy/`](<legacy/>).
+**Status: Phase 0 ✅ · Phase 1 ✅ (backend) · Phase 2 ✅ (web app + dashboard) · next: Phase 3 (member UI polish) / Phase 4 (subscriptions & payments).**
+The application runs end to end today: sign in, dashboard, gate lookup, member register. The legacy prototype is
+preserved untouched in [`legacy/`](<legacy/>).
 
 ---
 
@@ -17,15 +17,17 @@ The API runs and is tested; the web UI arrives in Phase 2. The legacy prototype 
 
 | Capability | State |
 |---|---|
-| Member register: create, search, edit, archive/restore, duplicate detection | ✅ Phase 1 |
+| Web app: sign-in, responsive admin shell, design system, loading/empty/error states | ✅ Phase 2 |
+| Dashboard on live data: totals, inactive/archived, registrations by month, recent members | ✅ Phase 2 |
+| Gate lookup with the original green / orange / red verdicts and days remaining | ✅ Phase 2 |
+| Member register UI: search, filter, paginate, add, edit, profile, archive/restore | ✅ Phase 2 |
+| Member API: create, search, edit, archive/restore, duplicate detection | ✅ Phase 1 |
 | Secure owner + staff authentication, capability-based permissions | ✅ Phase 1 |
 | Subscription plans & prices seeded (1M ₹600 · 3M ₹1,500 · 6M ₹2,000 · 1Y ₹3,500) | ✅ Phase 1 |
 | ₹500 admission fee configured; once-per-member rule enforced by the database | ✅ Phase 1 |
-| Derived membership status (green / orange / red + days remaining) + gate lookup | ✅ Phase 1 |
 | Append-only audit trail for every important change | ✅ Phase 1 |
-| Subscription assignment, renewals, payments, receipts, balances | Phase 4 |
-| Dashboard and web UI | Phase 2 |
-| Reports and exports | Phase 5 |
+| Subscription assignment, renewals, payments, receipts, balances | Phase 4 (placeholder screens exist) |
+| Reports and exports | Phase 5 (placeholder screen exists) |
 
 ---
 
@@ -60,23 +62,30 @@ the test runner come from Node itself — see [ADR-0009](<docs/adr/0009-minimal-
 │  ├─ adr/           architecture decision records
 │  ├─ schema.sql     validated DDL (design artefact)
 │  ├─ PHASE-1.md     what Phase 1 shipped, with tests and known limitations
+│  ├─ PHASE-2.md     what Phase 2 shipped, with screenshots and test evidence
+│  ├─ screenshots/   captures of every screen (desktop + phone)
 │  └─ RUNBOOK.md     backup / restore / disaster recovery
 ├─ legacy/           FROZEN original single-file app (tag v0-legacy) — do not edit
 ├─ server/
 │  ├─ src/
-│  │  ├─ app.js          express app factory (testable, injectable clock)
+│  │  ├─ app.js          express app factory (testable, injectable clock) + static SPA
 │  │  ├─ server.js       boot: config → db → migrate → seed → listen
 │  │  ├─ config.js       env parsing + validation (fails fast)
 │  │  ├─ capabilities.js role → capability matrix
 │  │  ├─ db/             connection, PRAGMAs, migrations runner, seed, migrations/*.sql
 │  │  ├─ domain/         pure date / money / status rules (no I/O)
 │  │  ├─ repositories/   the only place SQL is written
-│  │  ├─ services/       transactions, invariants, audit
+│  │  ├─ services/       transactions, invariants, audit, dashboard aggregates
 │  │  ├─ routes/         HTTP layer
 │  │  ├─ middleware/     auth, CSRF, rate limit, security headers, error handling
 │  │  └─ lib/            errors, logger, password, validation, backup
-│  ├─ scripts/           migrate, create-owner, backup, test-tz
-│  └─ test/              105 tests (domain, schema, API, auth, audit, backup)
+│  ├─ scripts/           migrate, create-owner, backup, test-tz, demo-data
+│  └─ test/              113 tests (domain, schema, API, auth, audit, backup, dashboard)
+├─ web/                  React + Vite + Tailwind SPA
+│  ├─ src/components/    layout shell + reusable UI kit
+│  ├─ src/features/      auth, dashboard, gate, members, phase placeholders
+│  ├─ src/lib/           the single HTTP layer + formatters + navigation model
+│  └─ e2e/               browser acceptance suite + screenshot capture
 ├─ var/                  runtime data: database, backups, uploads (git-ignored)
 └─ package.json          scripts + the two runtime dependencies
 ```
@@ -89,6 +98,7 @@ the test runner come from Node itself — see [ADR-0009](<docs/adr/0009-minimal-
 
 * **Node.js ≥ 24** (uses the built-in `node:sqlite`)
 * `pnpm` (`corepack enable` works too)
+* Chrome or Edge, only for the browser test suite
 
 ### Install and set up
 
@@ -97,6 +107,7 @@ pnpm install
 cp .env.example .env            # edit DATABASE_PATH / APP_ORIGIN / COOKIE_SECURE
 pnpm migrate                    # creates var/data/regym.db, applies migrations, seeds plans + settings
 pnpm create-owner -- --email you@example.com --name "Gym Owner"
+pnpm build                      # builds the web app into web/dist
 ```
 
 `pnpm create-owner` prompts for the password without echoing it (or reads it from stdin for automation). The
@@ -105,14 +116,26 @@ password is never passed as an argument, so it cannot leak into shell history or
 ### Run
 
 ```bash
-pnpm start                      # http://localhost:3000/api/v1/health
+pnpm start                      # http://localhost:3000 — app + API on one origin
+pnpm dev:web                    # or: Vite dev server on :5173, proxying /api to :3000
+```
+
+The Express process serves `web/dist` when it exists, so production and local behave the same way: one origin,
+first-party session cookies, no CORS configuration.
+
+### Optional: demo data
+
+```bash
+node server/scripts/demo-data.mjs   # refuses to run when NODE_ENV=production
 ```
 
 ### Test
 
 ```bash
-pnpm test                       # 105 tests: domain, schema, API, auth, audit, backup
+pnpm test                       # 113 backend tests: domain, schema, API, auth, audit, backup, dashboard
 pnpm test:tz                    # the same suite under Asia/Kolkata, UTC and America/New_York
+node web/e2e/acceptance.mjs     # 20 browser checks in Chrome against a throwaway database
+node web/e2e/screenshots.mjs    # regenerate docs/screenshots/*.png
 ```
 
 ### Back up
@@ -166,6 +189,8 @@ automatically.
 | [API.md](<docs/API.md>) | endpoint catalogue, error codes, examples |
 | [WORKFLOWS.md](<docs/WORKFLOWS.md>) | registration, gate, renewal, payments, archive, import, cutover |
 | [PHASE-1.md](<docs/PHASE-1.md>) | what Phase 1 shipped, test evidence, known limitations |
+| [PHASE-2.md](<docs/PHASE-2.md>) | what Phase 2 shipped, screenshots, browser test evidence |
+| [docs/screenshots/](<docs/screenshots/01-login.png>) | every screen, desktop and phone |
 | [RUNBOOK.md](<docs/RUNBOOK.md>) | backup, restore, disaster recovery, quarterly drill |
 | [docs/adr/](<docs/adr/README.md>) | the "why" behind each irreversible choice |
 
@@ -177,8 +202,8 @@ automatically.
 |---|---|---|
 | 0 | Repository safety, docs, ADRs, legacy tag, runbook | ✅ complete |
 | 1 | Database, migrations, auth (owner + staff), member API, audit log | ✅ complete |
-| 2 | App shell + dashboard on real data | pending review |
-| 3 | Member management UI, gate lookup | pending |
+| 2 | App shell, dashboard on real data, gate lookup, member management UI | ✅ complete |
+| 3 | Further member-management refinement (the UI shipped early in Phase 2) | next |
 | 4 | Subscriptions, renewals, payments, receipts, balances | pending |
 | 5 | Reports and exports | pending |
 | 6 | Legacy migration, hardening, deploy, UAT | pending |
