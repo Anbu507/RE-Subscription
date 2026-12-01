@@ -7,21 +7,37 @@ Everything runs on this laptop from one command. No internet connection is requi
 
 ## 1. Five minutes before he arrives
 
-```bash
-pnpm install            # only if node_modules is missing
-pnpm build              # only if web/dist is missing (the demo prints a reminder)
-pnpm demo -- --reset    # fresh demo data + server, prints URLs and the password
+**Double-click `demo.cmd` in the project folder.** That is the whole setup. A console window opens with the
+addresses and the password; leave it open while you present.
+
+```bat
+demo.cmd              :: keep the current demo data
+demo.cmd --reset      :: rebuild the demo data from scratch (use this before the demo)
+demo.cmd --port 3301  :: only if it says port 3300 is in use
 ```
+
+If you prefer a terminal, the same thing without the wrapper:
+
+```bash
+node server/scripts/demo.mjs --reset
+```
+
+> `pnpm` is **not** on the PATH on this machine — use `demo.cmd` or the `node …` form above, not `pnpm demo`.
 
 The banner looks like this:
 
 ```
-  RE GYM — presentation instance
+----------------------------------------------------------------
+  RE GYM - presentation instance
+----------------------------------------------------------------
   Laptop    http://localhost:3300
   Phone     http://192.168.0.167:3300   (same Wi-Fi)
+
   Sign in   owner@regym.local  /  demo-xxxxxx   (owner)
   Sign in   staff@regym.local  /  demo-xxxxxx   (staff)
-  Data      18 members (2 archived) · 10 subscriptions · 10 payments · 1 with dues
+
+  Data      18 members (2 archived), 10 subscriptions,
+            10 payments, 1 with dues
 ```
 
 Checklist:
@@ -166,11 +182,11 @@ Write the answers down in the moment; they become the Phase 4 configuration.
 
 | Problem | Fix |
 |---|---|
-| "Port 3300 is already in use" | `pnpm demo -- --port 3301`, then open the URL it prints |
-| Browser shows a blank page | Hard refresh (Ctrl+Shift+R). If still blank, `pnpm build` then restart the demo |
-| "Email or password is incorrect" | `pnpm demo -- --reset` — it reseeds and prints a fresh password |
+| "Port 3300 is already in use" | `demo.cmd --port 3301`, then open the URL it prints |
+| Browser shows a blank page | Hard refresh (Ctrl+Shift+R). If still blank, rebuild with `node node_modules/vite/bin/vite.js build web` and restart the demo |
+| "Email or password is incorrect" | `demo.cmd --reset` — it reseeds and prints a fresh password |
 | Phone cannot open the LAN URL | Windows Firewall may block Node. Either allow it (private networks) or demo on the laptop only |
-| Demo data looks wrong / changed | `pnpm demo -- --reset` |
+| Demo data looks wrong / changed | `demo.cmd --reset` |
 | The app is somehow broken | Screenshots of every screen are in [`docs/screenshots/`](<screenshots/01-login.png>) — you can present those while restarting |
 
 The server keeps logging to the console; if a request fails during the demo the UI shows the error and a
@@ -180,10 +196,14 @@ The server keeps logging to the console; if a request fails during the demo the 
 
 ## 6. After the demo
 
-```bash
-# stop with Ctrl+C, then if you want the demo back exactly as it was:
-pnpm demo -- --reset
+```bat
+:: close the console window (or Ctrl+C) to stop the server.
+:: to get the demo back exactly as it was next time:
+demo.cmd --reset
 ```
+
+Nothing you did in the demo touched the real register: it all lives in `var/demo/regym-demo.db`, which `--reset`
+deletes and rebuilds.
 
 Send him: the roadmap ([PHASE-2.md](<PHASE-2.md>) is the plain-language summary), the screenshots folder link,
 and the six questions above in writing so he can answer at his pace.

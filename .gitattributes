@@ -18,5 +18,8 @@
 # never normalised, never converted.
 legacy/index.html -text -eol
 
+# Windows batch files must keep CRLF: cmd.exe is unreliable with LF-only scripts.
+*.cmd text eol=crlf
+
 # Docs: keep markdown diff-able but tolerate trailing spaces in prose
 *.md text eol=lf

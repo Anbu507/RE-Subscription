@@ -154,9 +154,11 @@ const server = app.listen(config.port, '0.0.0.0', () => {
     ),
   };
 
-  const line = '─'.repeat(62);
+  // Plain ASCII on purpose: this may be printed in cmd.exe with a legacy code page,
+  // and a mojibake banner in front of the gym master is not worth the prettiness.
+  const line = '-'.repeat(64);
   console.log(`\n${line}`);
-  console.log('  RE GYM — presentation instance');
+  console.log('  RE GYM - presentation instance');
   console.log(line);
   console.log(`  Laptop    http://localhost:${config.port}`);
   for (const address of lan) console.log(`  Phone     http://${address}:${config.port}   (same Wi-Fi)`);
@@ -165,18 +167,19 @@ const server = app.listen(config.port, '0.0.0.0', () => {
     console.log(`  Sign in   ${result.email}  /  ${password}   (${result.role})`);
   }
   console.log('');
-  console.log(`  Data      ${counts.members} members (${counts.archived} archived) · ${counts.subscriptions} subscriptions ·`);
-  console.log(`            ${counts.payments} payments · ${counts.dues} with dues`);
+  console.log(`  Data      ${counts.members} members (${counts.archived} archived), ${counts.subscriptions} subscriptions,`);
+  console.log(`            ${counts.payments} payments, ${counts.dues} with dues`);
   console.log(`  Database  ${config.databasePath}`);
   console.log(`  Schema    v${currentVersion(db)}   (separate from the real register)`);
   console.log('');
   console.log('  Seeded this run:', JSON.stringify(seeded));
   console.log('');
-  console.log('  Gate colours to show:  7001 active · 7003 expiring · 7005 expired');
+  console.log('  Gate colours to show:  7001 active, 7003 expiring, 7005 expired');
   console.log('  Dues badge to show:    7006 (Divya Bharathi)');
   console.log('  Archived records:      7013, 7014  (filter: Archived)');
   console.log('');
-  console.log('  Ctrl+C stops the demo.  Restart clean: pnpm demo -- --reset');
+  console.log('  Ctrl+C stops the demo.');
+  console.log('  Restart clean:  demo.cmd --reset   (or: node server/scripts/demo.mjs --reset)');
   console.log(`${line}\n`);
 });
 
