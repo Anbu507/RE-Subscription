@@ -35,16 +35,27 @@ export function loadConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV || 'development';
   const isProduction = nodeEnv === 'production';
 
-  const appOrigin = (env.APP_ORIGIN || 'http://localhost:5173').replace(/\/+$/, '');
-  let appOriginUrl;
-  try {
-    appOriginUrl = new URL(appOrigin);
-  } catch {
-    throw new Error(`APP_ORIGIN is not a valid URL: "${appOrigin}"`);
-  }
-  if (isProduction && appOriginUrl.protocol !== 'https:') {
-    throw new Error('APP_ORIGIN must use https:// in production');
-  }
+  // APP_ORIGIN may hold a comma-separated allowlist. A single value is the normal
+  // case; the list exists so a demo can be opened from a laptop AND a phone on the
+  // same Wi-Fi without loosening the CSRF check to "any origin".
+  const appOrigins = (env.APP_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((value) => value.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+    .map((value) => {
+      let url;
+      try {
+        url = new URL(value);
+      } catch {
+        throw new Error(`APP_ORIGIN contains an invalid URL: "${value}"`);
+      }
+      if (isProduction && url.protocol !== 'https:') {
+        throw new Error(`APP_ORIGIN must use https:// in production: "${value}"`);
+      }
+      return url.origin;
+    });
+
+  if (appOrigins.length === 0) throw new Error('APP_ORIGIN must contain at least one origin');
 
   const sessionTtlHours = asInt(env.SESSION_TTL_HOURS, 168);
   if (sessionTtlHours < 1 || sessionTtlHours > 24 * 90) {
@@ -56,8 +67,10 @@ export function loadConfig(env = process.env) {
     isProduction,
     isTest: nodeEnv === 'test',
     port: asInt(env.PORT, 3000),
-    appOrigin,
-    appOriginHost: appOriginUrl.host,
+    /** Primary origin — used for logging and cookie policy. */
+    appOrigin: appOrigins[0],
+    /** Every origin allowed to make mutating requests (CSRF allowlist). */
+    appOrigins: Object.freeze(appOrigins),
     databasePath: asPath(env.DATABASE_PATH, 'var/data/regym.db'),
     sessionTtlHours,
     /** Idle expiry: a quarter of the absolute lifetime, minimum 30 minutes. */

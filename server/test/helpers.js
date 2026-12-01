@@ -29,15 +29,21 @@ const silentLogger = createLogger({ level: 'silent', sink: () => {} });
  * @param {string} [options.nowIso]
  * @param {boolean} [options.withStaff]
  * @param {boolean} [options.serveWeb]  serve web/dist from the app under test
+ * @param {string} [options.appOrigin]  APP_ORIGIN value (a comma-separated allowlist is allowed)
  */
-export async function createTestContext({ nowIso = '2026-11-27T04:30:00.000Z', withStaff = true, serveWeb = false } = {}) {
+export async function createTestContext({
+  nowIso = '2026-11-27T04:30:00.000Z',
+  withStaff = true,
+  serveWeb = false,
+  appOrigin = 'http://localhost:3000',
+} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'regym-test-'));
   const databasePath = join(dir, 'regym.db');
 
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_PATH: databasePath,
-    APP_ORIGIN: 'http://localhost:3000',
+    APP_ORIGIN: appOrigin,
     COOKIE_SECURE: 'false',
     LOG_LEVEL: 'silent',
     SESSION_TTL_HOURS: '168',

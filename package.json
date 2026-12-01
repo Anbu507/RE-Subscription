@@ -16,7 +16,8 @@
     "test:tz": "node server/scripts/test-tz.mjs",
     "build": "node node_modules/vite/bin/vite.js build web",
     "dev:web": "node node_modules/vite/bin/vite.js dev web",
-    "test:e2e": "node web/e2e/acceptance.mjs"
+    "test:e2e": "node web/e2e/acceptance.mjs",
+    "demo": "node server/scripts/demo.mjs"
   },
   "dependencies": {
     "express": "^5.1.0",

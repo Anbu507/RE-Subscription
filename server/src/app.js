@@ -87,7 +87,7 @@ export function createApp({ db, config, now = () => new Date(), logger, meta = {
   // --- routes ----------------------------------------------------------------
   const api = express.Router();
   api.use('/health', createHealthRouter({ db, meta: { version: meta.version ?? '1.0.0', nodeEnv: config.nodeEnv } }));
-  api.use(csrfGuard({ appOrigin: config.appOrigin }));
+  api.use(csrfGuard({ appOrigins: config.appOrigins }));
   api.use(apiLimiter);
   api.use('/auth', createAuthRouter({ authService, config, clientIp, loginLimiter }));
   api.use('/members', createMembersRouter({ membersService, clientIp }));

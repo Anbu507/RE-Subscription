@@ -97,10 +97,14 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * CSRF defence for cookie-authenticated writes:
  *   1. a custom header the browser will only send cross-origin after a preflight
  *      (which we never approve), and
- *   2. if an Origin header is present it must be the app's own origin.
- * Non-browser clients (tests, curl) simply send the header.
+ *   2. if an Origin header is present it must be one of the configured origins.
+ * An explicit allowlist, never "any origin" — a demo on the office Wi-Fi can list
+ * both the laptop and the phone URL while still rejecting everything else.
+ *
+ * @param {{appOrigins?: string[], appOrigin?: string}} options
  */
-export function csrfGuard({ appOrigin }) {
+export function csrfGuard({ appOrigins, appOrigin }) {
+  const allowed = new Set(appOrigins ?? (appOrigin ? [appOrigin] : []));
   return (req, res, next) => {
     if (!MUTATING_METHODS.has(req.method)) return next();
 
@@ -116,7 +120,7 @@ export function csrfGuard({ appOrigin }) {
       } catch {
         originValue = origin;
       }
-      if (originValue !== appOrigin) {
+      if (!allowed.has(originValue)) {
         return next(new AppError('CSRF_FAILED', { message: 'Cross-origin request rejected.' }));
       }
     }

@@ -148,6 +148,36 @@ test('a cross-origin write is refused even with the CSRF header', async (t) => {
   assert.equal(response.body.error.code, 'CSRF_FAILED');
 });
 
+test('every origin in the allowlist is accepted, and nothing else is', async (t) => {
+  // The demo instance lists the laptop and the phone URL so both can be used on the
+  // office Wi-Fi. The list is still explicit: a third origin must be refused.
+  const ctx = await createTestContext({
+    appOrigin: 'http://localhost:3300,http://192.168.0.10:3300',
+  });
+  t.after(() => ctx.close());
+
+  await ctx.login();
+
+  const fromLaptop = await ctx.request('POST', '/api/v1/members', {
+    body: { member_code: '9101', name: 'Laptop Origin', mobile: '9100000001' },
+    headers: { origin: 'http://localhost:3300' },
+  });
+  assert.equal(fromLaptop.status, 201, 'first allowlisted origin');
+
+  const fromPhone = await ctx.request('POST', '/api/v1/members', {
+    body: { member_code: '9102', name: 'Phone Origin', mobile: '9100000002' },
+    headers: { origin: 'http://192.168.0.10:3300' },
+  });
+  assert.equal(fromPhone.status, 201, 'second allowlisted origin');
+
+  const fromElsewhere = await ctx.request('POST', '/api/v1/members', {
+    body: { member_code: '9103', name: 'Other Origin', mobile: '9100000003' },
+    headers: { origin: 'http://192.168.0.11:3300' },
+  });
+  assert.equal(fromElsewhere.status, 403, 'a look-alike origin is not a member of the list');
+  assert.equal(fromElsewhere.body.error.code, 'CSRF_FAILED');
+});
+
 test('sessions expire on the absolute clock', async (t) => {
   const ctx = await createTestContext();
   t.after(() => ctx.close());
