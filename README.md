@@ -123,16 +123,21 @@ pnpm dev:web                    # or: Vite dev server on :5173, proxying /api to
 The Express process serves `web/dist` when it exists, so production and local behave the same way: one origin,
 first-party session cookies, no CORS configuration.
 
-### Optional: demo data
+### Optional: demo / presentation data
 
 ```bash
-node server/scripts/demo-data.mjs   # refuses to run when NODE_ENV=production
+pnpm demo -- --reset                # presentation instance: seeded demo DB, prints URL + password
+node server/scripts/demo-data.mjs   # or just fill a development database (refuses in production)
 ```
+
+`pnpm demo` uses its own database (`var/demo/regym-demo.db`), listens on all interfaces so a phone on the same
+Wi-Fi can open it, and prints the laptop URL, the phone URL, the sign-in details and which member IDs demonstrate
+each gate colour. See [docs/DEMO.md](<docs/DEMO.md>) for the walkthrough.
 
 ### Test
 
 ```bash
-pnpm test                       # 113 backend tests: domain, schema, API, auth, audit, backup, dashboard
+pnpm test                       # 120 backend tests: domain, schema, API, auth, audit, backup, dashboard, config
 pnpm test:tz                    # the same suite under Asia/Kolkata, UTC and America/New_York
 node web/e2e/acceptance.mjs     # 20 browser checks in Chrome against a throwaway database
 node web/e2e/screenshots.mjs    # regenerate docs/screenshots/*.png
@@ -191,6 +196,7 @@ automatically.
 | [PHASE-1.md](<docs/PHASE-1.md>) | what Phase 1 shipped, test evidence, known limitations |
 | [PHASE-2.md](<docs/PHASE-2.md>) | what Phase 2 shipped, screenshots, browser test evidence |
 | [docs/screenshots/](<docs/screenshots/01-login.png>) | every screen, desktop and phone |
+| [DEMO.md](<docs/DEMO.md>) | how to present the app: setup, 6-minute script, likely questions, fallbacks |
 | [RUNBOOK.md](<docs/RUNBOOK.md>) | backup, restore, disaster recovery, quarterly drill |
 | [docs/adr/](<docs/adr/README.md>) | the "why" behind each irreversible choice |
 
