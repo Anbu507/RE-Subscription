@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   bodyOf,
+  createSubscriptionSchema,
   idParam,
   isoDate,
   memberCode,
@@ -28,6 +29,8 @@ const createMemberSchema = z
     notes: z.string().trim().max(1000).optional().nullable(),
     join_date: isoDate.optional(),
     strict_duplicate_check: z.boolean().optional(),
+    /** Optional first membership: registration and first payment are one operation. */
+    subscription: createSubscriptionSchema.optional(),
   })
   .strict();
 
@@ -70,7 +73,7 @@ const codeQuery = z.object({ code: z.string().trim().min(1).max(20) }).strict();
  * @param {ReturnType<typeof import('../services/members.service.js').createMembersService>} deps.membersService
  * @param {(req: import('express').Request) => string|null} deps.clientIp
  */
-export function createMembersRouter({ membersService, clientIp }) {
+export function createMembersRouter({ membersService, subscriptionsService, clientIp }) {
   const router = Router();
 
   router.get('/', requireCapability('members.read'), (req, res) => {
@@ -90,19 +93,50 @@ export function createMembersRouter({ membersService, clientIp }) {
 
   router.post('/', requireCapability('members.write'), (req, res) => {
     const input = bodyOf(createMemberSchema, req);
-    const { member, warnings } = membersService.create({
+    const { member, warnings, subscription, payment, receipt } = membersService.create({
       input,
       auth: req.auth,
       ip: clientIp(req),
     });
     res.status(201).json({
       data: member,
+      ...(subscription
+        ? { membership: { subscription, payment, receipt } }
+        : {}),
       ...(warnings.length > 0 ? { meta: { warnings } } : {}),
     });
   });
 
   router.get('/:id', requireCapability('members.read'), (req, res) => {
     res.json({ data: membersService.get(idParam(req.params.id)) });
+  });
+
+  /** Assign a membership, or renew the current one, with the payment in one call. */
+  router.post('/:id/subscriptions', requireCapability('subscriptions.write'), (req, res) => {
+    const input = bodyOf(createSubscriptionSchema, req);
+    const result = subscriptionsService.create({
+      memberId: idParam(req.params.id),
+      input,
+      auth: req.auth,
+      ip: clientIp(req),
+    });
+    res.status(result.replayed ? 200 : 201).json({
+      data: {
+        subscription: result.subscription,
+        payment: result.payment,
+        receipt: result.receipt,
+      },
+      ...(result.replayed ? { meta: { replayed: true } } : {}),
+    });
+  });
+
+  router.get('/:id/subscriptions', requireCapability('members.read'), (req, res) => {
+    res.json({ data: subscriptionsService.listForMember(idParam(req.params.id)) });
+  });
+
+  /** Everything the renewal dialog needs: suggested dates, dues, plans, fee state. */
+  router.get('/:id/renewal-defaults', requireCapability('subscriptions.write'), (req, res) => {
+    res.json({ data: subscriptionsService.renewalDefaults(idParam(req.params.id)) });
   });
 
   router.patch('/:id', requireCapability('members.write'), (req, res) => {

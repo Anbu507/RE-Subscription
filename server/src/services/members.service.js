@@ -14,6 +14,7 @@ import { computeMembershipStatus } from '../domain/status.js';
 import { transaction } from '../db/index.js';
 import * as membersRepo from '../repositories/members.repo.js';
 import * as settingsRepo from '../repositories/settings.repo.js';
+import * as subscriptionsRepo from '../repositories/subscriptions.repo.js';
 import * as audit from './audit.service.js';
 
 /** Fields a client may change after creation. Identity and money never move. */
@@ -31,9 +32,14 @@ const COLUMN_OF = {
 };
 
 /**
- * @param {{db: import('node:sqlite').DatabaseSync, config: object, now: () => Date}} deps
+ * @param {object} deps
+ * @param {import('node:sqlite').DatabaseSync} deps.db
+ * @param {object} deps.config
+ * @param {() => Date} deps.now
+ * @param {ReturnType<typeof import('./subscriptions.service.js').createSubscriptionsService>} deps.subscriptionsService
+ * @param {ReturnType<typeof import('./payments.service.js').createPaymentsService>} deps.paymentsService
  */
-export function createMembersService({ db, config, now }) {
+export function createMembersService({ db, config, now, subscriptionsService, paymentsService }) {
   const isoNow = () => now().toISOString();
   const today = () => todayISO({ timeZone: config.timeZone, now: now() });
 
@@ -149,6 +155,8 @@ export function createMembersService({ db, config, now }) {
     }
 
     const timestamp = isoNow();
+    /** Filled inside the transaction when registration includes a membership. */
+    let membershipCreated = null;
     const member = {
       memberCode: code,
       name: String(input.name).trim(),
@@ -180,17 +188,61 @@ export function createMembersService({ db, config, now }) {
         },
         ip,
       });
+
+      // Registration and the first membership are one operation: either both exist
+      // or neither does. The counter should never end up with a member and no plan
+      // because the payment step failed.
+      if (input.subscription && subscriptionsService) {
+        const created = membersRepo.findRawById(db, newId);
+        const result = subscriptionsService.createInTransaction({
+          member: created,
+          input: input.subscription,
+          auth,
+          ip,
+        });
+        membershipCreated = result;
+      }
+
       return newId;
     });
 
-    return { member: toView(membersRepo.findById(db, id), ctxNow()), warnings };
+    const view = membersRepo.findById(db, id);
+    return {
+      member: toView(view, ctxNow()),
+      warnings,
+      subscription: membershipCreated?.subscription ?? null,
+      payment: membershipCreated?.payment ?? null,
+      receipt: membershipCreated?.receipt ?? null,
+    };
   }
 
-  /** @param {number} id */
+  /** Receives the subscription/payment created during registration (see create). */
+  /**
+   * Full profile: identity, current standing, every period and every payment.
+   * @param {number} id
+   */
   function get(id) {
     const row = membersRepo.findById(db, id);
     if (!row) throw AppError.notFound('member');
-    return toView(row, ctxNow());
+
+    const view = toView(row, ctxNow());
+    const subscriptions = subscriptionsService ? subscriptionsService.listForMember(id) : [];
+    const payments = paymentsService ? paymentsService.listForMember(id) : [];
+    const money = subscriptionsRepo.moneySummaryForMember(db, id);
+
+    return {
+      ...view,
+      subscriptions,
+      payments,
+      summary: {
+        subscription_count: money.subscriptionCount,
+        billed_paise: money.billedPaise,
+        outstanding_paise: money.balancePaise,
+        lifetime_paid_paise: payments.filter((payment) => !payment.voided_at).reduce((sum, p) => sum + p.amount_paise, 0),
+        admission_paid: subscriptions.some((subscription) => subscription.admission_fee_paise > 0),
+        first_joined: view.member.join_date,
+      },
+    };
   }
 
   /**

@@ -52,11 +52,58 @@ test('an empty gym reports zero members and unavailable money features', async (
     { total: 0, active: 0, inactive: 0, archived: 0, no_plan: 0 },
   );
 
-  // Not built yet -> explicitly unavailable, never a fake zero.
-  assert.equal(data.subscriptions.available, false);
-  assert.match(data.subscriptions.reason, /Phase 4/);
-  assert.equal(data.payments.available, false);
+  // Phase 4 makes subscriptions and payments real; reports remain unavailable.
+  assert.equal(data.subscriptions.available, true);
+  assert.equal(data.payments.available, true);
   assert.equal(data.reports.available, false);
+  assert.match(data.reports.reason, /Phase 5/);
+
+  // Nothing has been sold or collected yet, so every money figure is a real zero.
+  assert.deepEqual(
+    {
+      collected_today: data.money.collected_today_paise,
+      collected_month: data.money.collected_this_month_paise,
+      pending: data.money.pending_paise,
+      billed_month: data.money.billed_this_month_paise,
+    },
+    { collected_today: 0, collected_month: 0, pending: 0, billed_month: 0 },
+  );
+});
+
+test('money figures separate cash received from value billed', async (t) => {
+  const ctx = await createTestContext();
+  t.after(() => ctx.close());
+  await ctx.login('owner@regym.test', OWNER_PASSWORD);
+
+  const created = await ctx.request('POST', '/api/v1/members', {
+    body: {
+      member_code: '7801',
+      name: 'Cash Test',
+      mobile: '9840078001',
+      join_date: '2026-11-27',
+      subscription: {
+        plan_id: 1,
+        start_date: '2026-11-27',
+        admission_fee_paise: 50000,
+        payment: { amount_paise: 60000, method: 'cash', client_ref: 'dash-ref-0001' },
+      },
+    },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+
+  const data = await dashboard(ctx);
+  assert.equal(data.money.billed_today_paise, 110000, 'sold: ₹600 plan + ₹500 admission');
+  assert.equal(data.money.collected_today_paise, 60000, 'collected: only the part that was paid');
+  assert.equal(data.money.pending_paise, 50000, 'the rest is outstanding');
+  assert.equal(data.money.pending_count, 1);
+  assert.equal(data.money.admission_this_month_paise, 50000);
+  assert.equal(data.money.new_memberships_this_month, 1);
+  assert.equal(data.money.renewals_this_month, 0);
+
+  // The dues list and the expiring list come from the same rows.
+  assert.equal(data.lists.dues.length, 1);
+  assert.equal(data.lists.dues[0].member_code, '7801');
+  assert.ok(Array.isArray(data.lists.expiring));
 });
 
 test('member counts come from the database, including archived members', async (t) => {
@@ -178,12 +225,31 @@ test('recent members are the newest registrations, capped and active-only', asyn
   assert.ok(data.recent_members.every((entry) => entry.name && entry.join_date));
 });
 
-test('the dashboard is readable by staff but carries no money figures', async (t) => {
+test('staff can read the counter dashboard, including dues they must collect', async (t) => {
   const ctx = await createTestContext();
   t.after(() => ctx.close());
-  await ctx.login('staff@regym.test', 'staff-passphrase-1');
 
+  await ctx.login('owner@regym.test', OWNER_PASSWORD);
+  await ctx.request('POST', '/api/v1/members', {
+    body: {
+      member_code: '7810',
+      name: 'Staff View',
+      mobile: '9840078010',
+      join_date: '2026-11-27',
+      subscription: {
+        plan_id: 1,
+        start_date: '2026-11-27',
+        admission_fee_paise: 0,
+        payment: { amount_paise: 20000, method: 'cash' },
+      },
+    },
+  });
+  ctx.logoutLocal();
+
+  await ctx.login('staff@regym.test', 'staff-passphrase-1');
   const data = await dashboard(ctx);
-  assert.equal(data.members.total, 0);
-  assert.equal(data.payments.available, false, 'no revenue numbers exist to leak');
+  assert.equal(data.members.total, 1);
+  assert.equal(data.money.pending_paise, 40000, 'staff must see what to collect');
+  assert.equal(data.lists.dues.length, 1);
+  assert.equal(data.reports.available, false, 'reports stay owner-only/Phase 5');
 });

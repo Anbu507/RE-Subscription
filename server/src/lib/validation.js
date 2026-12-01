@@ -150,3 +150,121 @@ export const patchUserSchema = z
 export const resetPasswordSchema = z
   .object({ new_password: z.string().min(1, 'Choose a password.') })
   .strict();
+
+// --- Phase 4: subscriptions and payments --------------------------------------
+
+export const PAYMENT_METHODS = ['cash', 'upi', 'card', 'bank', 'other'];
+
+/** A period the owner invented, rather than one of the configured plans. */
+const customPeriodSchema = z
+  .object({
+    label: z.string().trim().min(1).max(60).optional(),
+    price_paise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
+    duration_months: z.number().int().min(0).max(120).optional(),
+    duration_days: z.number().int().min(0).max(3650).optional(),
+    end_date: isoDate.optional(),
+  })
+  .strict();
+
+/** Payment taken in the same breath as the membership. */
+const inlinePaymentSchema = z
+  .object({
+    amount_paise: z.number().int().min(1, 'Enter an amount greater than zero.').max(MAX_AMOUNT_PAISE),
+    method: z.enum(PAYMENT_METHODS),
+    paid_on: isoDate.optional(),
+    client_ref: z.string().trim().min(8).max(64).optional(),
+    reference: z.string().trim().max(80).optional().nullable(),
+    notes: z.string().trim().max(500).optional().nullable(),
+  })
+  .strict();
+
+export const createSubscriptionSchema = z
+  .object({
+    plan_id: z.number().int().positive().optional(),
+    custom: customPeriodSchema.optional(),
+    start_date: isoDate.optional(),
+    discount_paise: z.number().int().min(0).max(MAX_AMOUNT_PAISE).optional(),
+    admission_fee_paise: z.number().int().min(0).max(MAX_AMOUNT_PAISE).optional(),
+    notes: z.string().trim().max(500).optional().nullable(),
+    override: z
+      .object({
+        allow_overlap: z.boolean().optional(),
+        reason: z.string().trim().max(200).optional().nullable(),
+      })
+      .strict()
+      .optional(),
+    payment: inlinePaymentSchema.optional(),
+  })
+  .strict()
+  .refine((value) => Boolean(value.plan_id) !== Boolean(value.custom), {
+    message: 'Choose a plan or a custom period.',
+    path: ['plan_id'],
+  });
+
+export const recordPaymentSchema = z
+  .object({
+    member_id: z.number().int().positive(),
+    subscription_id: z.number().int().positive().optional().nullable(),
+    amount_paise: z.number().int().min(1, 'Enter an amount greater than zero.').max(MAX_AMOUNT_PAISE),
+    method: z.enum(PAYMENT_METHODS),
+    paid_on: isoDate.optional(),
+    reference: z.string().trim().max(80).optional().nullable(),
+    notes: z.string().trim().max(500).optional().nullable(),
+    client_ref: z.string().trim().min(8).max(64).optional(),
+  })
+  .strict();
+
+export const cancelSubscriptionSchema = z
+  .object({ reason: z.string().trim().min(3, 'Give a short reason.').max(200) })
+  .strict();
+
+export const voidPaymentSchema = z
+  .object({ reason: z.string().trim().min(3, 'Give a short reason.').max(200) })
+  .strict();
+
+export const paymentsQuerySchema = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    method: z.enum(PAYMENT_METHODS).optional(),
+    member_id: z.coerce.number().int().positive().optional(),
+    include_voided: z.enum(['true', 'false']).optional(),
+    page: pageNumber,
+    page_size: pageSize,
+  })
+  .strict();
+
+export const queueQuerySchema = z
+  .object({ limit: z.coerce.number().int().min(1).max(500).default(100) })
+  .strict();
+
+export const createPlanSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(1)
+      .max(12)
+      .regex(/^[A-Za-z0-9]+$/, 'Use letters and digits only (for example 1M or 12M).'),
+    name: z.string().trim().min(1, 'Name is required.').max(60),
+    duration_months: z.number().int().min(0).max(120).default(0),
+    duration_days: z.number().int().min(0).max(3650).default(0),
+    price_paise: z.number().int().min(0).max(MAX_AMOUNT_PAISE),
+    sort_order: z.number().int().min(0).max(999).optional(),
+  })
+  .strict()
+  .refine((value) => value.duration_months > 0 || value.duration_days > 0, {
+    message: 'A plan needs a duration.',
+    path: ['duration_months'],
+  });
+
+export const patchPlanSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60).optional(),
+    duration_months: z.number().int().min(0).max(120).optional(),
+    duration_days: z.number().int().min(0).max(3650).optional(),
+    price_paise: z.number().int().min(0).max(MAX_AMOUNT_PAISE).optional(),
+    is_active: z.boolean().optional(),
+    sort_order: z.number().int().min(0).max(999).optional(),
+  })
+  .strict();

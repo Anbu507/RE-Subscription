@@ -34,6 +34,8 @@ const MEMBERS = [
   // show whenever the demo is run, and so a "no plan yet" member is easy to demo.
   ['7017', 'Deepak Raj', '9840011017', 0, null],
   ['7018', 'Kavya Sree', '9840011018', 1, null],
+  // Joined and paid today, so the money strip shows live activity on demo day.
+  ['7019', 'Naveen Chandran', '9840011019', 0, null],
 ];
 
 /** code -> [planCode, startedDaysAgo, paidFraction] */
@@ -48,6 +50,7 @@ const SUBSCRIPTIONS = [
   ['7008', '1M', 45, 1], // expired
   ['7009', '3M', 120, 1], // expired
   ['7010', '6M', 30, 1], // active
+  ['7019', '1M', 0, 1], // joined and paid today: makes "collected today" non-zero
 ];
 
 /**
