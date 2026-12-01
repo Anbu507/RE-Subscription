@@ -67,6 +67,30 @@ try {
     await shot(page, name);
   }
 
+  // 8. Renewal queue (Phase 4)
+  await page.goto(`${server.baseUrl}/renewals`, { waitUntil: 'networkidle' });
+  await page.getByTestId('queue-row').first().waitFor();
+  await shot(page, '11-renewals.png');
+
+  // 9. Renewal dialog: plan, dates, admission, amount, totals
+  await page.getByTestId('queue-row').first().getByRole('button', { name: 'Renew' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, '12-renewal-dialog.png');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // 10. Payments: cash-up, collections, dues
+  await page.goto(`${server.baseUrl}/payments`, { waitUntil: 'networkidle' });
+  await page.getByTestId('payment-row').first().waitFor();
+  await shot(page, '13-payments.png', { fullPage: true });
+
+  // 11. Receipt dialog (the WhatsApp share sheet source)
+  await page.getByRole('button', { name: 'Receipt' }).first().click();
+  await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, '14-receipt.png');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
   // 8. Add-member dialog (the most frequent counter action)
   await page.goto(`${server.baseUrl}/members`, { waitUntil: 'networkidle' });
   await page.getByTestId('add-member-button').click();

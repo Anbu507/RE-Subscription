@@ -101,26 +101,44 @@ try {
     const total = await page.getByTestId('kpi-total').getByTestId('stat-value').innerText();
     assertEqual(total, '0', 'total members');
     const active = await page.getByTestId('kpi-active').getByTestId('stat-value').innerText();
-    assertEqual(active, '\u2014', 'active memberships must read as unavailable, not zero');
+    assertEqual(active, '0', 'active memberships is a real zero now that subscriptions exist');
   });
 
   // ------------------------------------------------------------- members ----
-  await check('a member can be registered at the counter', async () => {
+  await check('registering a member also sells a membership and issues a receipt', async () => {
     await page.goto(`${baseUrl}/members`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('add-member-button').click();
 
     await page.getByLabel('Member ID').fill('7637');
     await page.getByLabel('Full name').fill('Arun Kumar');
     await page.getByLabel('Mobile number').fill('9840011001');
+
+    // The membership section is on by default: 1M plan + ₹500 admission = ₹1,100.
+    const collect = page.locator('#member-collect');
+    await collect.waitFor({ timeout: 10_000 });
+    assertEqual(await collect.inputValue(), '1100', 'the amount to collect is pre-filled');
+
     await page.getByRole('button', { name: 'Save member' }).click();
 
     await page.getByTestId('toast').first().waitFor({ timeout: 10_000 });
     const toast = await page.getByTestId('toast').first().innerText();
     assert(/registered/i.test(toast), `expected a success toast, got "${toast}"`);
 
+    // The receipt opens automatically after a paid registration.
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ timeout: 10_000 });
+    const receiptText = await page.locator('pre').first().innerText();
+    assert(/Arun Kumar/.test(receiptText), 'receipt names the member');
+    assert(/Paid: ₹1,100 by cash/.test(receiptText), `receipt shows the amount: ${receiptText.slice(0, 120)}`);
+    assert(page.url().includes('/members'), 'still on the register');
+
+    // Close it so the list is usable again.
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ state: 'detached', timeout: 10_000 });
+
     const row = page.locator('[data-testid="member-row"][data-code="7637"]');
     await row.waitFor({ timeout: 10_000 });
     assert((await row.innerText()).includes('Arun Kumar'), 'row should show the member name');
+    assert(/ACTIVE/i.test(await row.innerText()), 'the member is now active, not plan-less');
   });
 
   await check('the dashboard total matches the database after registering', async () => {
@@ -128,6 +146,12 @@ try {
     await page.getByTestId('kpi-total').waitFor();
     const total = await page.getByTestId('kpi-total').getByTestId('stat-value').innerText();
     assertEqual(total, '1', 'total members after one registration');
+    const active = await page.getByTestId('kpi-active').getByTestId('stat-value').innerText();
+    assertEqual(active, '1', 'one active membership');
+    const body = await page.locator('main').innerText();
+    // Labels are styled uppercase, and innerText reflects that, so match loosely.
+    assert(/collected today/i.test(body), 'the money strip is present');
+    assert(/₹1,100/.test(body), `collected amount missing; money strip: ${body.slice(0, 400).replace(/\s+/g, ' ')}`);
   });
 
   await check('a duplicate Member ID is refused with a field-level message', async () => {
@@ -151,6 +175,10 @@ try {
     await page.getByLabel('Mobile number').fill('9840011002');
     await page.getByRole('button', { name: 'Save member' }).click();
     await page.locator('[data-testid="member-row"][data-code="7638"]').waitFor({ timeout: 10_000 });
+
+    // Close the receipt that a paid registration opens.
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ state: 'detached', timeout: 10_000 });
 
     const search = page.getByLabel('Search members');
 
@@ -216,13 +244,95 @@ try {
     await page.locator('[data-testid="member-row"][data-code="7637"]').waitFor({ timeout: 10_000 });
   });
 
-  await check('the member profile shows identity and record metadata', async () => {
+  await check('the member profile shows identity, membership history and money', async () => {
     await page.locator('[data-testid="member-row"][data-code="7637"] a').first().click();
     await page.waitForURL(/\/members\/\d+/);
     await page.getByRole('heading', { name: 'Arun Kumar S' }).waitFor();
     const body = await page.locator('main').innerText();
     assert(body.includes('#7637'), 'profile should show the member code');
-    assert(/No active subscription/i.test(body), 'profile should state there is no plan yet');
+    assert(/Membership history/i.test(body), 'profile has a membership history table');
+    assert(/1 Month/.test(body), 'the 1M period is listed');
+    assert(/Payments/i.test(body), 'profile has a payments table');
+    assert(/RE-\d{4}-0001/.test(body), 'the first receipt is listed');
+    assert(/Fully paid|Outstanding/i.test(body), 'profile shows the money summary');
+  });
+
+  // ------------------------------------------------------------- renewals ---
+  await check('renewing from the queue extends the membership without losing history', async () => {
+    // A member who joined ~4 weeks ago is inside the reminder window; this is the
+    // case the queue exists for. (7637 joined today, so it expires next month.)
+    await page.goto(`${baseUrl}/members`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('add-member-button').click();
+    await page.getByLabel('Member ID').fill('7641');
+    await page.getByLabel('Full name').fill('Vignesh Raja');
+    await page.getByLabel('Mobile number').fill('9840011004');
+    await page.getByLabel('Join date', { exact: true }).fill('2026-11-05');
+    await page.getByRole('button', { name: 'Save member' }).click();
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await page.goto(`${baseUrl}/renewals`, { waitUntil: 'domcontentloaded' });
+    const queueRow = page.locator('[data-testid="queue-row"][data-code="7641"]').first();
+    await queueRow.waitFor({ timeout: 10_000 });
+    await queueRow.getByRole('button', { name: 'Renew' }).click();
+
+    await page.getByRole('dialog').waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^Save/ }).click();
+
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ timeout: 10_000 });
+    const receiptText = await page.locator('pre').first().innerText();
+    assert(/1 Month/.test(receiptText), 'renewal receipt shows the plan');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // The old period is still on the profile, and there are now two.
+    await page.goto(`${baseUrl}/members`, { waitUntil: 'domcontentloaded' });
+    await page.getByLabel('Search members').fill('7641');
+    await page.locator('[data-testid="member-row"][data-code="7641"] a').first().click();
+    await page.waitForURL(/\/members\/\d+/);
+    await page.getByRole('heading', { name: 'Vignesh Raja' }).waitFor();
+    const body = await page.locator('main').innerText();
+    assert(/periods\s*2/i.test(body), `profile should report two periods: ${body.slice(0, 200).replace(/\s+/g, ' ')}`);
+    assert(/renewal/i.test(body), 'the new period is marked as a renewal');
+  });
+
+  // ------------------------------------------------------------- payments ---
+  await check('a part payment leaves dues that can be collected later', async () => {
+    // Register a member paying only ₹200 of ₹1,100.
+    await page.goto(`${baseUrl}/members`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('add-member-button').click();
+    await page.getByLabel('Member ID').fill('7639');
+    await page.getByLabel('Full name').fill('Meena Sundar');
+    await page.getByLabel('Mobile number').fill('9840011003');
+    await page.locator('#member-collect').fill('200');
+    await page.getByRole('button', { name: 'Save member' }).click();
+
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ timeout: 10_000 });
+    const receiptText = await page.locator('pre').first().innerText();
+    assert(/Balance: ₹900/.test(receiptText), `receipt should show ₹900 due: ${receiptText.slice(0, 160)}`);
+    assert(/Partial|part/i.test(receiptText) === false, 'no invented wording');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // The dues list must show it, and collecting must settle it.
+    await page.goto(`${baseUrl}/payments`, { waitUntil: 'domcontentloaded' });
+    const dueRow = page.locator('[data-testid="due-row"][data-code="7639"]').first();
+    await dueRow.waitFor({ timeout: 10_000 });
+    assert(/900/.test(await dueRow.innerText()), 'dues show ₹900 outstanding');
+
+    await dueRow.getByTestId('collect-button').click();
+    await page.getByRole('dialog').waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: /^Record/ }).click();
+
+    await page.getByText(/Receipt RE-\d{4}-\d{4}/).first().waitFor({ timeout: 10_000 });
+    const settleText = await page.locator('pre').first().innerText();
+    assert(/Balance: ₹0/.test(settleText), 'the balance is settled');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // And the dues panel is now empty for that member.
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-testid="due-row"][data-code="7639"]').length === 0,
+      undefined,
+      { timeout: 10_000 },
+    );
   });
 
   // ---------------------------------------------------------------- gate ----
@@ -232,10 +342,11 @@ try {
 
     const result = page.getByTestId('gate-result').first();
     await result.waitFor({ timeout: 10_000 });
-    assertEqual(await result.getAttribute('data-status'), 'no_plan', 'status of a member without a plan');
+    assertEqual(await result.getAttribute('data-status'), 'active', 'status of a member with a valid plan');
     const text = await result.innerText();
-    assert(/NO ACTIVE PLAN/i.test(text), `expected the red verdict label, got "${text.slice(0, 80)}"`);
+    assert(/ACTIVE/i.test(text), `expected the green verdict label, got "${text.slice(0, 80)}"`);
     assert(text.includes('Arun Kumar S'), 'result should show the member name');
+    assert(/\d+ days? left/i.test(text), `the card shows the days remaining: "${text.slice(0, 120)}"`);
   });
 
   await check('gate lookup reports unknown members without inventing a record', async () => {

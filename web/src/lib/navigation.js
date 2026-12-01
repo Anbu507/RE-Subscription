@@ -39,7 +39,6 @@ export const NAV_SECTIONS = [
         icon: 'renewals',
         title: 'Renewals',
         description: 'The expiring and expired queue, ready for one-tap renewal.',
-        phase: 4,
       },
       {
         to: '/payments',
@@ -47,7 +46,6 @@ export const NAV_SECTIONS = [
         icon: 'payments',
         title: 'Payments',
         description: 'Record collections, part payments and receipts.',
-        phase: 4,
       },
       {
         to: '/reports',

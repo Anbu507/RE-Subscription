@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { membersApi } from './api.js';
 import { MemberFormModal } from './MemberFormModal.jsx';
 import { ArchiveMemberDialog } from './ArchiveMemberDialog.jsx';
+import { ReceiptDialog } from '../../components/ui/ReceiptDialog.jsx';
 import { useAsync, useDebounced } from '../../hooks/useAsync.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
@@ -200,6 +201,7 @@ export function MembersPage() {
   const [editing, setEditing] = useState(null);
   const [archiving, setArchiving] = useState(null);
   const [initialCode, setInitialCode] = useState(searchParams.get('code') ?? '');
+  const [receipt, setReceipt] = useState(null);
 
   const debouncedQuery = useDebounced(query.trim(), 300);
 
@@ -444,7 +446,7 @@ export function MembersPage() {
       </Card>
 
       <p className="text-center text-[11px] text-zinc-600">
-        Subscription and payment details appear in the profile from Phase 4. Nothing on this screen is estimated.
+        Every figure on this screen comes from the register. Open a member to see their memberships and payments.
       </p>
 
       <MemberFormModal
@@ -453,8 +455,13 @@ export function MembersPage() {
         member={editing?.member ?? null}
         initialCode={initialCode}
         onClose={closeForm}
-        onSaved={() => reload()}
+        onSaved={(response) => {
+          reload();
+          if (response?.membership?.receipt) setReceipt(response.membership.receipt);
+        }}
       />
+
+      <ReceiptDialog receipt={receipt} open={Boolean(receipt)} onClose={() => setReceipt(null)} />
 
       <ArchiveMemberDialog
         open={Boolean(archiving)}
