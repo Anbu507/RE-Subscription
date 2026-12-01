@@ -1,6 +1,6 @@
 # Demo runbook — showing the gym master
 
-**Setup time: 2 minutes. Demo time: 6–8 minutes.**
+**Setup: 2 minutes. Demo: 8–10 minutes.**
 Everything runs on this laptop from one command. No internet connection is required.
 
 ---
@@ -24,120 +24,94 @@ node server/scripts/demo.mjs --reset
 
 > `pnpm` is **not** on the PATH on this machine — use `demo.cmd` or the `node …` form above, not `pnpm demo`.
 
-The banner looks like this:
-
-```
-----------------------------------------------------------------
-  RE GYM - presentation instance
-----------------------------------------------------------------
-  Laptop    http://localhost:3300
-  Phone     http://192.168.0.167:3300   (same Wi-Fi)
-
-  Sign in   owner@regym.local  /  demo-xxxxxx   (owner)
-  Sign in   staff@regym.local  /  demo-xxxxxx   (staff)
-
-  Data      18 members (2 archived), 10 subscriptions,
-            10 payments, 1 with dues
-```
-
 Checklist:
 
-- [ ] Open `http://localhost:3300` and **sign in once** before he sits down. (The session lasts 7 days, so you
-      will not need to log in again during the demo.)
-- [ ] Turn off notifications; close other browser tabs.
-- [ ] Zoom to 100 % (or 110 % if he is far away). Dark theme is easier on the eyes in a gym.
-- [ ] Optional: keep the phone connected to the same Wi-Fi and open the phone URL — the mobile layout is the
-      same app.
-- [ ] Keep this runbook open on your phone, not on the screen.
+- [ ] Open `http://localhost:3300` and **sign in once** before he sits down (the session lasts 7 days).
+- [ ] Turn off notifications; close other tabs. Zoom 100 %.
+- [ ] Optional: phone on the same Wi-Fi, open the phone URL — same app, phone layout.
+- [ ] Keep this runbook on your phone, not on the screen.
 
-> **The database is a demo database**, `var/demo/regym-demo.db`. It is separate from any real register, and
-> `--reset` throws it away and reseeds. Nothing you do in the demo can affect the real Sheet or real members.
+> The database is `var/demo/regym-demo.db`. It is separate from any real register, and `--reset` throws it away
+> and reseeds. Nothing you do in the demo can touch the real Sheet or real members.
 
 ---
 
 ## 2. The demo script
 
-Follow this order — it mirrors his own day (gate → register → new joiner) instead of a feature tour.
+Follow the owner's own day, not a feature tour.
 
-### ① Dashboard — 30 seconds
+### ① Dashboard — 40 seconds
 
-**Say:** "This is the register, live. Everyone in the gym, how many are currently inactive, how many joined this
-month, and the last six months of new joiners."
+**Say:** "This is the register, live: 17 members, 8 with a valid membership, 9 not active, 2 archived. Today's
+collections, this month, and what is still owed."
 
-**Point at:** Total members 16 · Inactive 9 · Archived 2 · New today 1 · the November bar.
+**Point at:** Collected today ₹1,100 · Pending dues ₹1,000 · the December bar · "expiring soon" with a **Renew**
+button on Karthik Raja.
 
-**Be upfront, in one sentence:** "Membership counts and money appear here once I finish subscriptions in the next
-stage — I'd rather show you a dash than a fake zero."
+### ② Gate lookup — 90 seconds (the heart of the old app)
 
-### ② Gate lookup — 90 seconds (the most important screen)
+Go to **Gate lookup**, type `7001` → **green**, 10 days left, plan, expiry, mobile.
+Then `7003` → **orange**, 2 days left. Then `7005` → **red**, expired 45 days ago.
+Then `7017` → **red, no active plan** (registered today, no plan sold).
 
-Go to **Gate lookup**. Type `7001`.
+**Say:** "One box. He says his number and you know in a second. It also works on the phone at the gate."
 
-**Say:** "The member comes to the counter, he says his number or name, and in one second — green, still valid,
-10 days left." Point at the plan, valid-until date and mobile.
+### ③ Register a new member **and take the money** — 2 minutes
 
-Now type `7003` → **orange, 2 days left** — "this is exactly who to remind."
+Click **Add member**. Fill ID `7099`, name `Test Member`, mobile `9000000001`. Leave everything else.
 
-Now `7005` → **red, expired 45 days ago** — "and he's not let in until he renews."
+**Say:** "Three fields. The next ID is suggested so you don't have to remember the book. And here —" *(point at the
+membership section)* "— the plan, the ₹500 admission, and the amount collected are already filled in: ₹1,100."
 
-Now `7017` → **red, no active plan** — "this is a new member who joined today but hasn't been given a plan
-yet — notice it does not pretend he's active."
+Click **Save member**. A **receipt** opens with a WhatsApp button.
 
-**Say:** "This replaces the register book page you flip through. It also works on the phone at the gate."
+**Say:** "One tap saves the member, the membership, the payment and the receipt together. If the payment failed,
+the member wouldn't be created — no half records. This button sends the receipt to his WhatsApp; it opens with the
+message ready, you press send."
 
-### ③ Member register — 60 seconds
+Close the receipt. Point at the member row: now **ACTIVE**, plan 1 Month, expiry date.
 
-Go to **Members**. Type `divya` in the search.
+### ④ Renewal in two taps — 60 seconds
 
-**Say:** "Search by ID, name or phone. And this one has a dues badge — ₹1,000 pending — so you see it from the
-list without opening anything."
+Go to **Renewals**. The expiring and expired lists are there.
 
-Show the filters: Active / Archived / Any membership, and the sort.
+Click **Renew** on Karthik Raja. The dialog shows the plan cards, the start date **already set to the day after his
+expiry**, the preview of the new expiry, and ₹600 to collect.
 
-### ④ Registering a new member — 90 seconds
+**Say:** "He picks the plan, everything else is filled. The previous period and its payment stay in the record —
+nothing is overwritten." Click **Save ₹600** → receipt → close.
 
-Click **Add member**.
+### ⑤ Payments and dues — 60 seconds
 
-**Say:** "Three things only: ID, name, mobile. The next free number is suggested, so you don't have to remember
-where the book ended."
+Go to **Payments**. Point at **Collected today**, the split by cash/UPI, the day's receipts.
 
-Type a fake member — ID `7099`, name `Test Person`, mobile `9000000001` — and click **Save member**.
+Scroll to **Outstanding dues**: Divya Bharathi owes ₹1,000. Click **Collect**, leave the amount, **Record** →
+receipt with ₹0 balance.
 
-**Point at the toast**: "Saved, and it's already in the list."
+**Say:** "Part payments are normal here — he pays 2,000 of 3,000 today, the balance shows everywhere until it's
+settled. Receipt numbers run in order and never repeat. A wrong entry is voided, not deleted, so the day's cash-up
+still adds up."
 
-**Say:** "If I put a duplicate ID it refuses and tells me why. If two people share a phone, it warns but still
-allows it — families do that here."
+### ⑥ Member profile — 45 seconds
 
-### ⑤ Member profile — 45 seconds
+Open Divya Bharathi from the dues list (or **Members** → search `divya`).
 
-Open `Test Person` (or `Divya Bharathi` for real data).
+**Say:** "Everything about one member: billed, paid, outstanding, every period he has ever bought, every receipt.
+This is the page the register can never give you."
 
-**Say:** "Everything about one member in one place: their number, when they joined, contact, and — once the
-subscription part is built — every plan and every payment they've ever had, never deleted."
+### ⑦ Staff access — 60 seconds
 
-### ⑥ Archive and restore — 30 seconds
+Sign out (top right) → sign in as `staff@regym.local` (same password).
 
-On the register, click the archive icon on `Test Person`, give a reason ("demo"), show that he disappears from
-the list, switch the filter to **Archived** to show the record is still there, then restore.
+**Say:** "Your staff can register, renew and take money. They cannot archive a member, cannot void a payment, and
+cannot see revenue reports. That's enforced on the server, not hidden on screen."
 
-**Say:** "Nothing is ever deleted. If a member leaves and comes back after a year, his history is still here."
+### ⑧ What's next — 30 seconds
 
-### ⑦ What's next — 45 seconds
+Back to the dashboard, point at **Coming next**: Reports (Phase 5), migration & go-live (Phase 6).
 
-Click **Renewals**, **Payments**, **Reports** in the sidebar.
-
-**Say:** "These are the next stage, about two weeks of work: renewals in two clicks, recording cash and UPI,
-receipts you can send on WhatsApp, and the daily and monthly collection reports. I've built the ground beneath
-them already — plans, prices, the ₹500 admission fee, and the rule that a member can only be charged admission
-once."
-
-### ⑧ Staff access — 60 seconds (if he has staff)
-
-Sign out (top-right menu). Sign in as `staff@regym.local` with the same password.
-
-**Say:** "Your staff can register members, look them up, and later take payments — but they cannot archive
-anyone, cannot delete a payment, and cannot see revenue reports. That's enforced on the server, not just hidden
-on screen."
+**Say:** "The daily and monthly collection reports are the next piece — about a week. Then we import your existing
+register and put it online with a proper address."
 
 ---
 
@@ -145,36 +119,33 @@ on screen."
 
 | He asks | You say |
 |---|---|
-| "Can it track fees / monthly collection?" | "That's the next stage, about two weeks: payments, part payments, receipts, dues and the day-book report." |
-| "Can it send the receipt on WhatsApp?" | "Yes — the receipt opens in WhatsApp with the message filled in; you tap send. No automatic messages, no monthly cost." |
-| "What about the members I already have in the notebook / Google Sheet?" | "We import them once: I read the Sheet, show you a preview of what will change, you approve, then it goes in. Nothing is overwritten silently." |
-| "Can my staff use it on their phones?" | "Yes. Today it's on this laptop and your phone on the same Wi-Fi; for daily use I'll put it on a proper address with HTTPS." |
-| "What if the internet goes down / the laptop dies?" | "The data is a file on the machine, backed up every night and checked. If the laptop dies, we restore from the backup." |
-| "Who else can see my members' numbers?" | "Nobody without an account. Each person has their own login and it expires if left idle." |
-| "Can I add a plan or change a price?" | "Yes — plans and prices are configurable; the four you gave me (₹600 / ₹1,500 / ₹2,000 / ₹3,500) are already in." |
-| "Can it track who came in today?" | "Not yet — I can add attendance later; it's deliberately left out so the first version stays simple." |
-| "When can I start using it?" | "The register and gate lookup work today. For money, about two weeks. I'd suggest starting on those two screens now and switching fully in mid-December — before the January rush." |
+| "Can I give a discount?" | "Yes, on the renewal screen — owner only, and it is printed on the receipt." |
+| "What about part payments?" | "Already handled: collect any amount, the balance follows the member until it is paid." |
+| "Can staff see how much I collect?" | "Staff see today's collections and who owes what, because they take the money. Revenue reports stay owner-only." |
+| "What if I enter a payment twice?" | "A void keeps the receipt number and marks it voided; the balance is owed again. Nothing disappears from the books." |
+| "Can it send the receipt automatically?" | "Not yet — it opens WhatsApp with the message filled in and you press send. Automatic sending needs a paid provider." |
+| "What about my existing members in the Sheet?" | "Phase 6: I import them once, show you a preview, you approve. Nothing is overwritten silently." |
+| "Can I change the plans or prices?" | "The four plans you gave me are in. Editing them from a screen is still to come; for now I change them in the database." |
+| "Who can see the data?" | "Only accounts you create. The database is a file on this machine, backed up nightly." |
+| "How much does it cost to run?" | "A small server, a few pounds a month; the software itself is yours." |
+| "When can I start using it?" | "Register, gate and money work today. Say the word and we start with those while I finish reports, then switch off the Sheet in December." |
 
-**Do not promise:** automatic WhatsApp sending, UPI/payment gateway integration, attendance, multiple branches,
-or a mobile app. None of those are built.
+**Do not promise:** automatic WhatsApp sending, UPI/payment gateway, attendance, multiple branches, a mobile app.
 
 ---
 
 ## 4. Ask him these while he is looking at it
 
-Answers unblock the next stage. Keep it conversational, not like a form.
+1. **Returning member** — "Someone stopped for a year and comes back: ₹500 admission again?" *(default: no, once
+   ever)*
+2. **Waiving the ₹500** — is the owner-only discount enough, or does he want a dedicated "waive admission" switch?
+3. **Mid-term upgrade** — "On 6 months, wants to move to 1 year in month two: new period from today, or after the
+   current one ends?" *(default: after it ends)*
+4. **Staff limits** — "Should staff be able to void a payment or archive a member?" *(default: no)*
+5. **Receipt header** — gym name, phone, address, GST? (today it prints name + phone from settings)
+6. **The old data** — "How many members in the Sheet, and can you export both tabs for me?"
 
-1. **Admission fee on a returning member** — "If someone stopped coming for a year and comes back, do you take
-   the ₹500 again?" *(default: only once, ever)*
-2. **Can the ₹500 be waived?** — "For a friend, or someone taking a full year?" *(default: yes, with your
-   permission, recorded)*
-3. **Upgrading mid-term** — "Someone on 6 months wants to switch to a year in month two: new plan starts today,
-   or after the current one ends?" *(default: after it ends, no refund maths)*
-4. **Staff limits** — "Should staff be able to archive a member or cancel a payment?" *(default: no)*
-5. **Receipt header** — "What should be printed at the top: gym name, phone, address? Any GST number?"
-6. **The old data** — "Roughly how many members are in the Sheet, and can you export both tabs for me?"
-
-Write the answers down in the moment; they become the Phase 4 configuration.
+Write the answers down in the moment; they become Phase 5/6 configuration.
 
 ---
 
@@ -183,27 +154,20 @@ Write the answers down in the moment; they become the Phase 4 configuration.
 | Problem | Fix |
 |---|---|
 | "Port 3300 is already in use" | `demo.cmd --port 3301`, then open the URL it prints |
-| Browser shows a blank page | Hard refresh (Ctrl+Shift+R). If still blank, rebuild with `node node_modules/vite/bin/vite.js build web` and restart the demo |
-| "Email or password is incorrect" | `demo.cmd --reset` — it reseeds and prints a fresh password |
-| Phone cannot open the LAN URL | Windows Firewall may block Node. Either allow it (private networks) or demo on the laptop only |
-| Demo data looks wrong / changed | `demo.cmd --reset` |
-| The app is somehow broken | Screenshots of every screen are in [`docs/screenshots/`](<screenshots/01-login.png>) — you can present those while restarting |
-
-The server keeps logging to the console; if a request fails during the demo the UI shows the error and a
-**Try again** button rather than a blank screen.
+| Blank page | Hard refresh (Ctrl+Shift+R). If still blank: `node node_modules/vite/bin/vite.js build web`, then restart |
+| "Email or password is incorrect" | `demo.cmd --reset` — reseeds and prints a fresh password |
+| Phone cannot open the LAN URL | Windows Firewall may block Node. Allow it (private networks) or demo on the laptop |
+| Demo data looks wrong | `demo.cmd --reset` |
+| Something is broken | Screenshots of every screen are in [`docs/screenshots/`](<screenshots/01-login.png>) |
 
 ---
 
 ## 6. After the demo
 
 ```bat
-:: close the console window (or Ctrl+C) to stop the server.
-:: to get the demo back exactly as it was next time:
+:: close the console (or Ctrl+C) to stop. Next time, start fresh:
 demo.cmd --reset
 ```
 
-Nothing you did in the demo touched the real register: it all lives in `var/demo/regym-demo.db`, which `--reset`
-deletes and rebuilds.
-
-Send him: the roadmap ([PHASE-2.md](<PHASE-2.md>) is the plain-language summary), the screenshots folder link,
-and the six questions above in writing so he can answer at his pace.
+The demo database is disposable; `--reset` rebuilds it. Send him: [`PHASE-4.md`](<PHASE-4.md>) (what just became
+real), the screenshots folder, and the six questions in writing.

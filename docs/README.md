@@ -15,6 +15,8 @@ code is held to.
 | [`DECISIONS-AND-QUESTIONS.md`](<DECISIONS-AND-QUESTIONS.md>) | What your answers locked in, what I assumed, and the 14 questions that need the gym master |
 | [`PHASE-1.md`](<PHASE-1.md>) | What Phase 1 shipped: database structure, endpoints, auth, test evidence, deviations, known limitations |
 | [`PHASE-2.md`](<PHASE-2.md>) | What Phase 2 shipped: screens, API integration, browser tests, screenshots, known limitations |
+| [`PHASE-4.md`](<PHASE-4.md>) | What Phase 4 shipped: subscriptions, renewals, payments, receipts, test evidence |
+| [`DEMO.md`](<DEMO.md>) | How to present the app: setup, script, likely questions, fallbacks |
 | [`screenshots/`](<screenshots/01-login.png>) | Every screen captured from the running app (desktop + phone) |
 | [`adr/`](<adr/README.md>) | Why each irreversible choice was made (9 records) |
 

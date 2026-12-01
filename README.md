@@ -7,9 +7,9 @@ A gym subscription management system for a single gym in India: members, plans, 
 receipts, days-left tracking, and the reports an owner needs to run the place. Built to replace a paper register
 without teaching him a new way of working.
 
-**Status: Phase 0 ✅ · Phase 1 ✅ (backend) · Phase 2 ✅ (web app + dashboard) · next: Phase 3 (member UI polish) / Phase 4 (subscriptions & payments).**
-The application runs end to end today: sign in, dashboard, gate lookup, member register. The legacy prototype is
-preserved untouched in [`legacy/`](<legacy/>).
+**Status: Phase 0 ✅ · Phase 1 ✅ (backend) · Phase 2 ✅ (app + dashboard) · Phase 4 ✅ (subscriptions, renewals, payments, receipts) · next: Phase 5 (reports).**
+The application runs the full counter loop today: sign in, gate lookup, register, sell a membership, take payment,
+print/share a receipt, renew. The legacy prototype is preserved untouched in [`legacy/`](<legacy/>).
 
 ---
 
@@ -26,8 +26,8 @@ preserved untouched in [`legacy/`](<legacy/>).
 | Subscription plans & prices seeded (1M ₹600 · 3M ₹1,500 · 6M ₹2,000 · 1Y ₹3,500) | ✅ Phase 1 |
 | ₹500 admission fee configured; once-per-member rule enforced by the database | ✅ Phase 1 |
 | Append-only audit trail for every important change | ✅ Phase 1 |
-| Subscription assignment, renewals, payments, receipts, balances | Phase 4 (placeholder screens exist) |
-| Reports and exports | Phase 5 (placeholder screen exists) |
+| Subscriptions, renewals, part payments, dues, receipts with WhatsApp share | ✅ Phase 4 |
+| Reports and exports | Phase 5 |
 
 ---
 
@@ -137,9 +137,9 @@ each gate colour. See [docs/DEMO.md](<docs/DEMO.md>) for the walkthrough.
 ### Test
 
 ```bash
-pnpm test                       # 120 backend tests: domain, schema, API, auth, audit, backup, dashboard, config
+pnpm test                       # 138 backend tests: domain, schema, API, auth, audit, backup, dashboard, config, money
 pnpm test:tz                    # the same suite under Asia/Kolkata, UTC and America/New_York
-node web/e2e/acceptance.mjs     # 20 browser checks in Chrome against a throwaway database
+node web/e2e/acceptance.mjs     # 22 browser checks in Chrome against a throwaway database
 node web/e2e/screenshots.mjs    # regenerate docs/screenshots/*.png
 ```
 
@@ -195,6 +195,7 @@ automatically.
 | [WORKFLOWS.md](<docs/WORKFLOWS.md>) | registration, gate, renewal, payments, archive, import, cutover |
 | [PHASE-1.md](<docs/PHASE-1.md>) | what Phase 1 shipped, test evidence, known limitations |
 | [PHASE-2.md](<docs/PHASE-2.md>) | what Phase 2 shipped, screenshots, browser test evidence |
+| [PHASE-4.md](<docs/PHASE-4.md>) | what Phase 4 shipped: subscriptions, money, receipts, test evidence |
 | [docs/screenshots/](<docs/screenshots/01-login.png>) | every screen, desktop and phone |
 | [DEMO.md](<docs/DEMO.md>) | how to present the app: setup, 6-minute script, likely questions, fallbacks |
 | [RUNBOOK.md](<docs/RUNBOOK.md>) | backup, restore, disaster recovery, quarterly drill |
@@ -209,9 +210,9 @@ automatically.
 | 0 | Repository safety, docs, ADRs, legacy tag, runbook | ✅ complete |
 | 1 | Database, migrations, auth (owner + staff), member API, audit log | ✅ complete |
 | 2 | App shell, dashboard on real data, gate lookup, member management UI | ✅ complete |
-| 3 | Further member-management refinement (the UI shipped early in Phase 2) | next |
-| 4 | Subscriptions, renewals, payments, receipts, balances | pending |
-| 5 | Reports and exports | pending |
+| 3 | Member-management refinement (the UI shipped inside Phase 2) | ✅ folded into Phase 2 |
+| 4 | Subscriptions, renewals, payments, receipts, balances | ✅ complete |
+| 5 | Reports and exports | next |
 | 6 | Legacy migration, hardening, deploy, UAT | pending |
 
 Deferred by the owner and not built: attendance check-in, automated WhatsApp reminders, payment gateway,
