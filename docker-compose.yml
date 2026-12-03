@@ -1,0 +1,39 @@
+# Local production-parity environment for the demo.
+#
+# This exists so the deployment path can be rehearsed on a laptop:
+#   docker compose up --build
+#   open http://localhost:3000
+#
+# It is the same image the platform builds from the same Dockerfile, the same boot
+# order, and the same volume semantics (a named volume is a real disk; deleting it
+# wipes the demo and the next boot reseeds).
+
+services:
+  regym:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: regym-demo:local
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_PATH: /data/regym.db
+      APP_ORIGIN: http://localhost:3000
+      # http:// locally, so the session cookie must be allowed over plain HTTP.
+      COOKIE_SECURE: 'false'
+      LOG_LEVEL: info
+      DEMO_MODE: 'true'
+      DEMO_OWNER_EMAIL: owner@regym.local
+      DEMO_OWNER_NAME: Saravanan Kumar
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-RegymDemo2026Owner}
+      DEMO_STAFF_EMAIL: staff@regym.local
+      DEMO_STAFF_NAME: Priya (counter staff)
+      DEMO_STAFF_PASSWORD: ${DEMO_STAFF_PASSWORD:-RegymDemo2026Staff}
+    volumes:
+      - regym-data:/data
+    restart: unless-stopped
+
+volumes:
+  regym-data:

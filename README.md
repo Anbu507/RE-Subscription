@@ -199,6 +199,7 @@ automatically.
 | [PHASE-4.md](<docs/PHASE-4.md>) | what Phase 4 shipped: subscriptions, money, receipts, test evidence |
 | [docs/screenshots/](<docs/screenshots/01-login.png>) | every screen, desktop and phone |
 | [DEMO.md](<docs/DEMO.md>) | how to present the app: setup, 6-minute script, likely questions, fallbacks |
+| [DEPLOYMENT.md](<docs/DEPLOYMENT.md>) | hosting comparison, the free platform chosen, env vars, deploy/backup/reset, limits |
 | [RUNBOOK.md](<docs/RUNBOOK.md>) | backup, restore, disaster recovery, quarterly drill |
 | [docs/adr/](<docs/adr/README.md>) | the "why" behind each irreversible choice |
 

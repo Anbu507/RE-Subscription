@@ -18,6 +18,7 @@ code is held to.
 | [`PHASE-4.md`](<PHASE-4.md>) | What Phase 4 shipped: subscriptions, renewals, payments, receipts, test evidence |
 | [`PHASE-5.md`](<PHASE-5.md>) | What Phase 5 shipped: reports, ageing, CSV exports, test evidence |
 | [`DEMO.md`](<DEMO.md>) | How to present the app: setup, script, likely questions, fallbacks |
+| [`DEPLOYMENT.md`](<DEPLOYMENT.md>) | Hosting comparison, the chosen free platform, env vars, deploy/backup/reset/rollback, limits |
 | [`screenshots/`](<screenshots/01-login.png>) | Every screen captured from the running app (desktop + phone) |
 | [`adr/`](<adr/README.md>) | Why each irreversible choice was made (9 records) |
 

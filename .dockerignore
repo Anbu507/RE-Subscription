@@ -1,0 +1,33 @@
+# Keep the build context small and free of anything that could leak a database,
+# a secret, or Windows-only build output into the image.
+
+.git
+.gitignore
+.gitattributes
+.github
+
+# Dependencies and build output are recreated inside the image
+node_modules
+**/node_modules
+web/dist
+var
+
+# Local environment and secrets — never enter an image
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Tests, screenshots and docs are not needed at runtime
+web/e2e
+server/test
+docs
+legacy
+demo.cmd
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db
