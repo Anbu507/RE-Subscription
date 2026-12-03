@@ -268,3 +268,31 @@ export const patchPlanSchema = z
     sort_order: z.number().int().min(0).max(999).optional(),
   })
   .strict();
+
+// --- Phase 5: reports and exports ---------------------------------------------
+
+/** A report range may not be inverted, and may not be absurdly wide. */
+const MAX_RANGE_DAYS = 1096;
+
+function checkRange(value) {
+  if (!value.from || !value.to) return true;
+  return value.from <= value.to;
+}
+
+export const reportsQuerySchema = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    granularity: z.enum(['daily', 'monthly']).optional(),
+  })
+  .strict()
+  .refine(checkRange, { message: '"From" must not be after "To".', path: ['to'] });
+
+export const dailyReportQuerySchema = z.object({ date: isoDate.optional() }).strict();
+
+export const exportQuerySchema = z
+  .object({ from: isoDate.optional(), to: isoDate.optional() })
+  .strict()
+  .refine(checkRange, { message: '"From" must not be after "To".', path: ['to'] });
+
+export { MAX_RANGE_DAYS };

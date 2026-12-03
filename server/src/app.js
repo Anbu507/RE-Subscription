@@ -17,6 +17,7 @@ import { createRateLimiter, csrfGuard, requestId, securityHeaders } from './midd
 import { createAuthService } from './services/auth.service.js';
 import { createMembersService } from './services/members.service.js';
 import { createPaymentsService } from './services/payments.service.js';
+import { createReportsService } from './services/reports.service.js';
 import { createSubscriptionsService } from './services/subscriptions.service.js';
 import { createUsersService } from './services/users.service.js';
 import { createDashboardService } from './services/dashboard.service.js';
@@ -26,6 +27,7 @@ import * as plansRepo from './repositories/plans.repo.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createGateRouter, createMembersRouter } from './routes/members.routes.js';
 import { createPaymentsRouter } from './routes/payments.routes.js';
+import { createExportsRouter, createReportsRouter } from './routes/reports.routes.js';
 import { createRenewalsRouter, createSubscriptionsRouter } from './routes/subscriptions.routes.js';
 import { createAuditRouter, createPlansRouter, createSettingsRouter, createUsersRouter } from './routes/admin.routes.js';
 import { createDashboardRouter } from './routes/dashboard.routes.js';
@@ -83,6 +85,7 @@ export function createApp({ db, config, now = () => new Date(), logger, meta = {
   const paymentsService = createPaymentsService({ db, config, now });
   const subscriptionsService = createSubscriptionsService({ db, config, now });
   const membersService = createMembersService({ db, config, now, subscriptionsService, paymentsService });
+  const reportsService = createReportsService({ db, config, now });
   const usersService = createUsersService({ db, config, now });
   const settingsService = createSettingsService({ db, now });
   const dashboardService = createDashboardService({ db, config, now });
@@ -100,6 +103,8 @@ export function createApp({ db, config, now = () => new Date(), logger, meta = {
   api.use('/renewals', createRenewalsRouter({ subscriptionsService }));
   api.use('/subscriptions', createSubscriptionsRouter({ subscriptionsService, clientIp }));
   api.use('/payments', createPaymentsRouter({ paymentsService, clientIp }));
+  api.use('/reports', createReportsRouter({ reportsService }));
+  api.use('/exports', createExportsRouter({ reportsService, clientIp }));
   api.use('/gate', createGateRouter({ membersService }));
   api.use('/users', createUsersRouter({ usersService, clientIp }));
   api.use('/settings', createSettingsRouter({ settingsService, clientIp }));
