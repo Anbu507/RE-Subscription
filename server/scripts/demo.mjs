@@ -42,18 +42,79 @@ if (!existsSync(distIndex)) {
       'The web application has not been built yet.',
       '',
       '  Run this first:',
-      '    pnpm build',
+      '    node node_modules/vite/bin/vite.js build web',
       '',
-      '  (or: node node_modules/vite/bin/vite.js build web)',
+      '  (or, if pnpm is on your PATH: pnpm build)',
       '',
     ].join('\n'),
   );
   process.exit(1);
 }
 
+/**
+ * Check the port BEFORE touching the database. A previous demo left running holds
+ * both the port and the database file, and the failure otherwise surfaces as a
+ * confusing "permission denied" while deleting the file.
+ */
+async function isPortFree(candidate) {
+  const net = await import('node:net');
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => resolve(false));
+    probe.once('listening', () => probe.close(() => resolve(true)));
+    probe.listen(candidate, '0.0.0.0');
+  });
+}
+
+/**
+ * Never make the person presenting a demo think about ports. If the requested port
+ * is taken — usually a previous demo window still open — move to the next free one
+ * and say so on screen.
+ */
+async function pickPort(start) {
+  for (let candidate = start; candidate < start + 20; candidate += 1) {
+    if (await isPortFree(candidate)) {
+      if (candidate !== start) {
+        console.log(
+          `Port ${start} is busy (a previous demo window may still be open); using ${candidate} instead.`,
+        );
+      }
+      return candidate;
+    }
+  }
+  console.error(
+    [
+      '',
+      `Ports ${start}-${start + 19} are all in use, so there is nowhere to start.`,
+      '',
+      '  Close a few terminal windows (or restart this laptop) and run demo.cmd again.',
+      '',
+    ].join('\n'),
+  );
+  process.exit(1);
+}
+
+const listeningPort = await pickPort(port);
+
 if (reset && existsSync(databaseAbsolute)) {
-  for (const suffix of ['', '-wal', '-shm']) {
-    rmSync(`${databaseAbsolute}${suffix}`, { force: true });
+  try {
+    for (const suffix of ['', '-wal', '-shm']) {
+      rmSync(`${databaseAbsolute}${suffix}`, { force: true });
+    }
+  } catch (error) {
+    if (error.code === 'EPERM' || error.code === 'EBUSY') {
+      console.error(
+        [
+          '',
+          'The demo database is still open in another process, so it cannot be reset.',
+          '',
+          '  Close any other demo window (or the app started with pnpm start) and try again.',
+          '',
+        ].join('\n'),
+      );
+      process.exit(1);
+    }
+    throw error;
   }
   console.log('Demo database reset.');
 }
@@ -72,14 +133,14 @@ function lanAddresses() {
 
 const lan = lanAddresses();
 const origins = [
-  `http://localhost:${port}`,
-  `http://127.0.0.1:${port}`,
-  ...lan.map((address) => `http://${address}:${port}`),
+  `http://localhost:${listeningPort}`,
+  `http://127.0.0.1:${listeningPort}`,
+  ...lan.map((address) => `http://${address}:${listeningPort}`),
 ];
 
 // --- environment (must be set before config.js loads) -----------------------
 process.env.NODE_ENV = 'development';
-process.env.PORT = String(port);
+process.env.PORT = String(listeningPort);
 process.env.DATABASE_PATH = databaseAbsolute;
 process.env.APP_ORIGIN = origins.join(',');
 process.env.COOKIE_SECURE = 'false';

@@ -153,7 +153,8 @@ Write the answers down in the moment; they become Phase 5/6 configuration.
 
 | Problem | Fix |
 |---|---|
-| "Port 3300 is already in use" | `demo.cmd --port 3301`, then open the URL it prints |
+| A previous demo window is still open | Nothing to do: the launcher notices the port is busy, picks the next free one (3301, 3302…) and prints the URL. Close the old window when you can |
+| "The demo database is still open in another process, so it cannot be reset" | Close the other console window, then `demo.cmd --reset` again |
 | Blank page | Hard refresh (Ctrl+Shift+R). If still blank: `node node_modules/vite/bin/vite.js build web`, then restart |
 | "Email or password is incorrect" | `demo.cmd --reset` — reseeds and prints a fresh password |
 | Phone cannot open the LAN URL | Windows Firewall may block Node. Allow it (private networks) or demo on the laptop |
