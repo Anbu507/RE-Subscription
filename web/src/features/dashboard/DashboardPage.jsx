@@ -381,17 +381,24 @@ export function DashboardPage() {
           />
 
           <Card>
+            <CardHeader
+              title="Reports &amp; exports"
+              description="Anything from a day to three years, with a CSV for the accountant."
+              icon={<Icon name="reports" className="h-4 w-4" />}
+            />
+            <CardBody className="space-y-3">
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                Cash collected, value sold, plan mix and aged dues — plus exports of receipts, members and periods.
+              </p>
+              <ButtonLink to="/reports" variant="secondary" size="sm" icon="reports" iconRight="chevronRight">
+                Open reports
+              </ButtonLink>
+            </CardBody>
+          </Card>
+
+          <Card>
             <CardHeader title="Coming next" description="Sequenced, not forgotten." icon={<Icon name="clock" className="h-4 w-4" />} />
             <CardBody className="space-y-3">
-              <div className="rounded-xl border border-dashed border-zinc-800 px-3 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-zinc-300">Reports &amp; exports</p>
-                  <PhaseBadge phase={5} />
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                  {reports?.reason ?? 'Daily collection and monthly revenue reports.'}
-                </p>
-              </div>
               <div className="rounded-xl border border-dashed border-zinc-800 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-zinc-300">Migration &amp; go-live</p>
@@ -401,6 +408,9 @@ export function DashboardPage() {
                   Import the existing register, deploy with HTTPS, and a rehearsed restore.
                 </p>
               </div>
+              <p className="text-[11px] leading-relaxed text-zinc-600">
+                {reports?.available === false ? reports.reason : null}
+              </p>
             </CardBody>
           </Card>
         </div>

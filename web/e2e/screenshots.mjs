@@ -91,6 +91,12 @@ try {
   await shot(page, '14-receipt.png');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
+  // Reports (Phase 5): KPIs, chart, plan mix, aged dues + the export buttons
+  await page.goto(`${server.baseUrl}/reports`, { waitUntil: 'networkidle' });
+  await page.getByTestId('kpi-collected').waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, '15-reports.png', { fullPage: true });
+
   // 8. Add-member dialog (the most frequent counter action)
   await page.goto(`${server.baseUrl}/members`, { waitUntil: 'networkidle' });
   await page.getByTestId('add-member-button').click();

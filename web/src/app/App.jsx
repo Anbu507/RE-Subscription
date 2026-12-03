@@ -7,7 +7,7 @@ import { DashboardPage } from '../features/dashboard/DashboardPage.jsx';
 import { GatePage } from '../features/gate/GatePage.jsx';
 import { MembersPage } from '../features/members/MembersPage.jsx';
 import { MemberProfilePage } from '../features/members/MemberProfilePage.jsx';
-import { ReportsPage } from '../features/placeholders/PhasePlaceholderPage.jsx';
+import { ReportsPage } from '../features/reports/ReportsPage.jsx';
 import { RenewalsPage } from '../features/renewals/RenewalsPage.jsx';
 import { PaymentsPage } from '../features/payments/PaymentsPage.jsx';
 import { NotFoundPage } from '../features/NotFoundPage.jsx';

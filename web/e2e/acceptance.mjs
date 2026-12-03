@@ -8,7 +8,7 @@
  * installed Chrome (no browser download). Every check prints PASS/FAIL and the
  * process exits non-zero if any check fails.
  */
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, STAFF, OWNER, launchBrowser, runNode, signIn, startServer } from './harness.mjs';
 
@@ -353,6 +353,54 @@ try {
     await page.getByLabel('Instant gate check').fill('000000');
     await page.getByText(/No member matches/i).waitFor({ timeout: 10_000 });
     assertEqual(await page.getByTestId('gate-result').count(), 0, 'no verdict card for an unknown ID');
+  });
+
+  // ------------------------------------------------------------- reports ----
+  await check('reports show real money and export a CSV the spreadsheet can open', async () => {
+    await page.goto(`${baseUrl}/reports`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('kpi-collected').waitFor({ timeout: 10_000 });
+
+    const collected = await page.getByTestId('kpi-collected').innerText();
+    const sold = await page.getByTestId('kpi-sold').innerText();
+    assert(/₹/.test(collected), `collected is formatted money: ${collected.replace(/\s+/g, ' ')}`);
+    assert(/₹/.test(sold), 'sold is formatted money');
+    assert(!/Collected\s*₹0\b/i.test(collected.replace(/\s+/g, ' ')), 'money was collected earlier in this run');
+
+    const downloadPromise = page.waitForEvent('download', { timeout: 20_000 });
+    await page.getByTestId('export-payments').click();
+    const download = await downloadPromise;
+    assert(
+      /^payments-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/.test(download.suggestedFilename()),
+      `unexpected filename: ${download.suggestedFilename()}`,
+    );
+
+    const filePath = await download.path();
+    const csv = readFileSync(filePath, 'utf8');
+    assert(csv.startsWith('\uFEFF'), 'the file starts with a UTF-8 BOM for Excel');
+    assert(/^Receipt,Paid on,Member ID,Member,/m.test(csv.replace(/^\uFEFF/, '')), 'header row with business column names');
+    assert(csv.split('\r\n').filter(Boolean).length >= 2, 'at least one payment row');
+    assert(/RE-\d{4}-\d{4}/.test(csv), 'receipt numbers are in the export');
+
+    // The range presets recompute the report rather than merely redrawing it.
+    await page.getByRole('button', { name: 'Last 7 days', exact: true }).click();
+    await page.waitForFunction(
+      () => /7 day\(s\)/.test(document.querySelector('main')?.innerText ?? ''),
+      undefined,
+      { timeout: 10_000 },
+    );
+  });
+
+  await check('staff are refused the revenue report', async () => {
+    const staffContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const staffPage = await staffContext.newPage();
+    staffPage.setDefaultTimeout(12_000);
+    await signIn(staffPage, STAFF, baseUrl);
+
+    await staffPage.goto(`${baseUrl}/reports`, { waitUntil: 'domcontentloaded' });
+    await staffPage.getByText('Reports are owner-only').waitFor({ timeout: 10_000 });
+    assertEqual(await staffPage.getByTestId('kpi-collected').count(), 0, 'no revenue figures for staff');
+    assertEqual(await staffPage.getByTestId('export-payments').count(), 0, 'no exports for staff');
+    await staffContext.close();
   });
 
   // ------------------------------------------------------- failures/roles ----
