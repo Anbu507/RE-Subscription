@@ -99,19 +99,31 @@ Open Divya Bharathi from the dues list (or **Members** → search `divya`).
 **Say:** "Everything about one member: billed, paid, outstanding, every period he has ever bought, every receipt.
 This is the page the register can never give you."
 
-### ⑦ Staff access — 60 seconds
+### ⑦ Reports — 60 seconds
+
+Go to **Reports**. It opens on **This month**.
+
+**Say:** "Collected ₹1,100, sold ₹1,100 — and they are deliberately separate numbers: one is cash in the drawer, the
+other is the value of the memberships sold. Outstanding ₹1,000, aged: who owes for a week, a month, three months."
+
+Point at **Plans sold** and the **Payment methods** split, then click **Receipts CSV**.
+
+**Say:** "That's the file for your accountant — receipts, members or membership periods, for any date range. It opens
+in Excel with the rupee amounts formatted. Every export is logged, so you always know who pulled what."
+
+### ⑧ Staff access — 60 seconds
 
 Sign out (top right) → sign in as `staff@regym.local` (same password).
 
-**Say:** "Your staff can register, renew and take money. They cannot archive a member, cannot void a payment, and
-cannot see revenue reports. That's enforced on the server, not hidden on screen."
+**Say:** "Your staff can register, renew and take money. They cannot archive a member, cannot void a payment, cannot
+open the revenue reports, and cannot export the register. That's enforced on the server, not hidden on screen."
 
-### ⑧ What's next — 30 seconds
+### ⑨ What's next — 30 seconds
 
-Back to the dashboard, point at **Coming next**: Reports (Phase 5), migration & go-live (Phase 6).
+Back to the dashboard, point at **Coming next**: migration & go-live (Phase 6).
 
-**Say:** "The daily and monthly collection reports are the next piece — about a week. Then we import your existing
-register and put it online with a proper address."
+**Say:** "What's left is your own data: I import the existing register, show you a preview, you approve, and we put it
+online with a proper address."
 
 ---
 
@@ -120,6 +132,7 @@ register and put it online with a proper address."
 | He asks | You say |
 |---|---|
 | "Can I give a discount?" | "Yes, on the renewal screen — owner only, and it is printed on the receipt." |
+| "Can I get this into Excel?" | "Yes — Reports has three exports: receipts, members, membership periods. Any date range, and the rupee amounts are formatted for Excel." |
 | "What about part payments?" | "Already handled: collect any amount, the balance follows the member until it is paid." |
 | "Can staff see how much I collect?" | "Staff see today's collections and who owes what, because they take the money. Revenue reports stay owner-only." |
 | "What if I enter a payment twice?" | "A void keeps the receipt number and marks it voided; the balance is owed again. Nothing disappears from the books." |
@@ -128,7 +141,7 @@ register and put it online with a proper address."
 | "Can I change the plans or prices?" | "The four plans you gave me are in. Editing them from a screen is still to come; for now I change them in the database." |
 | "Who can see the data?" | "Only accounts you create. The database is a file on this machine, backed up nightly." |
 | "How much does it cost to run?" | "A small server, a few pounds a month; the software itself is yours." |
-| "When can I start using it?" | "Register, gate and money work today. Say the word and we start with those while I finish reports, then switch off the Sheet in December." |
+| "When can I start using it?" | "Register, gate, money and reports all work today. Say the word and we start with those while I import the old register, then switch off the Sheet." |
 
 **Do not promise:** automatic WhatsApp sending, UPI/payment gateway, attendance, multiple branches, a mobile app.
 

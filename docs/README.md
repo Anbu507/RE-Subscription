@@ -16,6 +16,7 @@ code is held to.
 | [`PHASE-1.md`](<PHASE-1.md>) | What Phase 1 shipped: database structure, endpoints, auth, test evidence, deviations, known limitations |
 | [`PHASE-2.md`](<PHASE-2.md>) | What Phase 2 shipped: screens, API integration, browser tests, screenshots, known limitations |
 | [`PHASE-4.md`](<PHASE-4.md>) | What Phase 4 shipped: subscriptions, renewals, payments, receipts, test evidence |
+| [`PHASE-5.md`](<PHASE-5.md>) | What Phase 5 shipped: reports, ageing, CSV exports, test evidence |
 | [`DEMO.md`](<DEMO.md>) | How to present the app: setup, script, likely questions, fallbacks |
 | [`screenshots/`](<screenshots/01-login.png>) | Every screen captured from the running app (desktop + phone) |
 | [`adr/`](<adr/README.md>) | Why each irreversible choice was made (9 records) |
