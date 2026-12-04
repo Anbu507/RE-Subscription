@@ -270,3 +270,56 @@ I have deliberately **not** created any account, added a card, or pushed to a re
    away. The real register must never be pointed at this instance.
 6. **Node 24 only.** The image pins it; a platform-level runtime choice of Node 20/22
    would break `node:sqlite`, so the Dockerfile — not buildpacks — is used deliberately.
+
+---
+
+## 12. Troubleshooting: the first failed build
+
+**What actually failed.** The GitHub remote is `Anbu507/RE-Subscription` and it has a
+single branch, `deploy/public-demo` (it is also the default branch). The first build
+therefore had a Dockerfile to read — commit `a89f6af`, the original image.
+
+**Why that image could not build.** It bootstrapped pnpm through corepack:
+
+```dockerfile
+RUN corepack enable
+RUN pnpm install --frozen-lockfile
+```
+
+`package.json` has **no `packageManager` field**, so corepack is free to activate any
+pnpm it likes — not necessarily the version that wrote `pnpm-lock.yaml` (v9 format).
+And pnpm 10/11 **do not run dependency build scripts unless they are approved**
+(`onlyBuiltDependencies` / `allowBuilds`). esbuild is the dependency that needs one,
+and Vite cannot build without esbuild, so the install step fails with
+`ERR_PNPM_IGNORED_BUILDS` — or the later `pnpm run build` fails because the esbuild
+binary was never placed.
+
+**The fix (commit `7bfffa3`).** The image installs with **npm**, which needs no
+bootstrap, has no build-script approval step, and is present in the Node 24 base image:
+
+```dockerfile
+COPY package.json ./
+RUN npm install --no-audit --no-fund
+COPY web ./web
+WORKDIR /app/web
+RUN npm install --no-audit --no-fund && npm run build
+```
+
+The server's runtime dependencies are only `express` and `zod`; the SPA toolchain
+installs under `web/` and never enters the final image. Nothing in the application
+changed; the local pnpm workflow is untouched.
+
+**Confirming it in the log.** If a rebuild fails again, the failing line is what
+matters — send that line, not the whole log. The shapes to look for:
+
+| Log line contains | Meaning | Action |
+|---|---|---|
+| `ERR_PNPM_IGNORED_BUILDS`, `corepack`, `pnpm: not found` | old image is being built | the service is pinned to an old commit — redeploy branch head `7bfffa3` |
+| `Unable to resolve Dockerfile` / `no such file` | build context wrong | set Dockerfile path `Dockerfile`, context `/` |
+| `npm ERR!` with `EAI_AGAIN` / `ETIMEDOUT` | builder had no egress | retry the build |
+| `Cannot find module 'vite'` | `npm install` skipped dev deps in `web/` | check `NODE_ENV` is not `production` during build |
+| build OK, container exits 1 | runtime config | logs will show `config.js` error such as `APP_ORIGIN must use https://` |
+
+**Triggering a rebuild.** Northflank rebuilds on push if continuous deployment is on;
+otherwise *Service → Builds → Build now* (or *Redeploy*). The build log is a live
+stream in the same panel.
