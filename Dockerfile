@@ -31,6 +31,12 @@ FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
 
+# Playwright is a development dependency of the SPA (browser tests only). Its install
+# script would otherwise download ~150 MB of browsers into the build, which is slow,
+# pointless here, and a good way to hit a builder timeout.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    PLAYWRIGHT_SKIP_BROWSER_GC=1
+
 # Root dependencies first: a layer that only changes when package.json does.
 COPY package.json ./
 RUN npm install --no-audit --no-fund
